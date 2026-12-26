@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CSIE Printing（示範）</title>
+<script>if (localStorage['csie.theme'] === 'dark') document.documentElement.dataset.theme = 'dark'</script>
+<style>:root{color-scheme:light;--bg:#f3f4f2;--panel:#fff;--well:#fff;--ink:#1f2422;--mute:#5a625e;--rule:#cdd2cf;--focus:#a8321a;--type:#1a1c1b;--on:#fff;--ok:#1f6b3a;--warn:#8a4b00;--err:#b3261e;--key1:#e6e9e7;--key2:#d0d5d2;--key3:#a3aaa6;--off1:#e1e4e2;--off2:#c9cecb;--okbg:#e0f1e5;--warnbg:#fdeccf;--errbg:#fbe3e0;--waitbg:#e2eaf6;--wait:#234f8e;--tray:#e4e7e5}
+:root[data-theme=dark]{color-scheme:dark;--on:#1a1c1b;--err:#ff9c8a;--key1:#c6cbc8;--key2:#aeb4b0;--key3:#757c78;--off1:#3a403d;--off2:#2b302e;--okbg:#22382a;--warnbg:#40301a;--errbg:#472520;--waitbg:#26344a;--wait:#a9c6f2;--tray:#131514;--bg:#1d201f;--panel:#272b29;--well:#131514;--ink:#e2e5e1;--mute:#a2a9a5;--rule:#4b524e;--focus:#f3a48f;--type:#1a1c1b;--ok:#9cc5a5;--warn:#f0ae6c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 "Noto Serif TC","PMingLiU",serif}
+main{max-width:60rem;margin:0 auto;padding:1rem 1rem 3rem}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.25rem 1rem;padding:.5rem 0 1.25rem}
+header nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;align-items:baseline}#home{font-size:1.5rem;font-weight:900;color:var(--ink);text-decoration:none}header span{color:var(--mute);font-size:.95rem}
+h1{font-size:1.35rem;font-weight:900;margin:0 0 .25rem;overflow-wrap:anywhere}h2{font-size:1rem;font-weight:700;color:var(--mute);margin:2rem 0 .5rem}
+p{margin:.5rem 0}.mute,#jmeta{white-space:pre-line}.mute{color:var(--mute);font-size:.95rem}.ok{color:var(--ok)}.warn{color:var(--warn)}a{color:var(--focus)}
+button,input{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.narrow{max-width:40rem;margin:0 auto}
+.key{min-height:3rem;padding:0 1.1rem;border:0;border-bottom:5px solid var(--key3);border-radius:3px;background:linear-gradient(var(--key1),var(--key2));color:var(--type);font-weight:900;cursor:pointer}
+.key:hover{filter:brightness(1.06)}
+#drop{display:block;width:100%;min-height:9rem;font-size:1.4rem}#drop small{display:block;font-weight:400;font-size:.9rem;margin-top:.25rem}
+.plain{min-height:2.75rem;padding:0 .9rem;background:none;border:1px solid var(--rule);border-radius:3px;cursor:pointer}.plain:hover{border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+.jobs li{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .75rem;padding:.6rem .75rem;background:var(--well);border-bottom:1px solid var(--rule)}
+.jobs b{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere;font-weight:600}.jobs span{color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 22rem;gap:2rem;margin-top:1rem;align-items:start}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.75rem;background:var(--tray);padding:.75rem}
+.pages figure{margin:0;text-align:center;color:var(--mute);font-size:.9rem}.pages svg{display:block;width:100%;height:auto}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem 0;border-bottom:1px solid var(--rule);min-height:3.75rem}
+.seg{display:flex}.seg button{min-height:2.75rem;min-width:2.75rem;padding:0 .8rem;background:var(--panel);border:1px solid var(--rule);cursor:pointer}.seg button+button{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--on);font-weight:900}
+.num{display:flex;align-items:center}.num button{width:2.75rem;height:2.75rem;background:var(--panel);border:1px solid var(--rule);cursor:pointer;font-size:1.25rem}.num output{width:3rem;text-align:center;font-weight:900;font-size:1.2rem}
+#range{width:10rem;min-height:2.75rem;padding:0 .6rem;background:var(--well);border:1px solid var(--rule);border-radius:3px}#range::placeholder{color:var(--mute)}
+#est{margin:1rem 0 0;font-weight:700}
+.check{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;margin-top:.5rem}.check input{width:1.2rem;height:1.2rem;accent-color:#cb3d23}
+.go{display:block;width:100%;min-height:4.25rem;margin-top:.75rem;border:0;border-bottom:7px solid #7c200e;border-radius:3px;background:linear-gradient(#d84a30,#c0371e);color:#fff;font-size:1.4rem;font-weight:900;cursor:pointer}
+.go:hover{background:linear-gradient(#c94228,#ad2f18)}.go:disabled{background:var(--off1);border-bottom-color:var(--off2);color:var(--mute);cursor:default}
+details summary{cursor:pointer;min-height:2.75rem;display:flex;align-items:center;color:var(--mute)}details summary:before{content:"+";width:1.25rem}details[open] summary:before{content:"−"}
+.help{line-height:1.8}.help h1{margin-bottom:1rem}.help ol,.help .list{padding-left:1.4rem}.help .list{list-style:disc}.help table{width:100%;border-collapse:collapse}.help th,.help td{text-align:left;vertical-align:top;padding:.5rem .75rem .5rem 0;border-bottom:1px solid var(--rule)}.help th{font-weight:600;white-space:nowrap;width:7rem}
+.row{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.5rem}
+.done{background:var(--panel);border:1px solid var(--rule);border-left:6px solid var(--ok);padding:1rem 1.25rem;margin-top:1rem}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr);gap:1rem}.pages{display:flex;overflow-x:auto}.pages figure{flex:0 0 6.5rem}.go{position:sticky;bottom:.75rem}}
+.err{color:var(--err)}.field{display:block;margin-top:1rem}.field input{display:block;width:100%;min-height:3rem;margin-top:.25rem;padding:0 .75rem;background:var(--well);border:1px solid var(--rule);border-radius:3px}
+#drop.over{outline:3px dashed var(--focus);outline-offset:3px}.pages img{display:block;width:100%;height:auto;background:#fff}.busy{opacity:.6;pointer-events:none}
+.pick{display:flex;align-items:center;gap:.6rem;flex:1 1 12rem;min-width:0;min-height:2.75rem}.pick input{flex:none;width:1.2rem;height:1.2rem;accent-color:#cb3d23}.pickrow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1rem;padding:.6rem .75rem}.pickrow .check{margin:0}.key:disabled{filter:none;background:var(--off1);border-bottom-color:var(--off2);color:var(--mute);cursor:default}.done.part{border-left-color:var(--warn)}.pages figcaption{overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.5rem}#more{margin-top:.5rem}.off{opacity:.45}
+.sheet{display:grid;gap:3px;padding:3px;background:#fff;aspect-ratio:210/297;color:#444}.sheet.flat{aspect-ratio:297/210}.sheet img{width:100%;height:100%;min-height:0;object-fit:contain}.noimg{font-size:.8rem;align-self:center}
+.pages.wide{grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))}.pages{position:relative}.pages .gap{position:absolute;width:4px;border-radius:2px;background:#e4492c;pointer-events:none}.pages .lifted{opacity:.35}.pages figure[draggable=true]{cursor:grab}
+.pages:has(.sheet>:nth-child(2)) .sheet>*{outline:1px solid #c9cdcb}
+.mover{display:flex;justify-content:center;margin-top:.3rem}.mover button,.mover input{width:2.75rem;height:2.75rem;padding:0;text-align:center;background:var(--panel);border:1px solid var(--rule);color:var(--ink)}.mover button{cursor:pointer}.mover button:disabled{opacity:.35;cursor:default}
+@media(max-width:760px){.pages figure{flex-basis:8.75rem}.pages.wide figure{flex-basis:12rem}}
+.back{display:inline-flex;align-items:center;min-height:2.75rem;margin:-.75rem 0 .25rem -.5rem;padding:0 .5rem;background:none;border:0;color:var(--focus);cursor:pointer}.back:hover{text-decoration:underline}
+dialog{width:min(26rem,calc(100vw - 2rem));padding:1.25rem;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:3px}dialog::backdrop{background:rgb(0 0 0/.65)}
+dialog h2{margin:0 0 .5rem;color:var(--ink);font-size:1.25rem;font-weight:900}#askName{overflow-wrap:anywhere;font-weight:600}dialog .row{justify-content:flex-end;margin-top:1.25rem}
+.danger{min-height:2.75rem;padding:0 1.25rem;border:0;border-bottom:5px solid #7c200e;border-radius:3px;background:linear-gradient(#d84a30,#c0371e);color:#fff;font-weight:900;cursor:pointer}.danger:hover{background:linear-gradient(#c94228,#ad2f18)}
+.back.more{margin:.25rem 0 0 -.5rem}#logKind{margin:.75rem 0}#logMore{margin-top:.75rem}.mover .cut{margin-left:.35rem;color:var(--err)}@media(max-width:760px){.pages figure:has(.cut){flex-basis:12rem}}
+.pages:has(.cut){grid-template-columns:repeat(auto-fill,minmax(11.75rem,1fr))}
+.jobs .badge{padding:0 .6rem;border-radius:3px;font-size:.9rem;font-weight:600;white-space:nowrap;background:var(--waitbg);color:var(--wait)}.jobs .badge.good{background:var(--okbg);color:var(--ok)}.jobs .badge.bad{background:var(--errbg);color:var(--err)}.jobs .badge.unsure{background:var(--warnbg);color:var(--warn)}
+.link{padding:0;background:none;border:0;color:var(--focus);text-decoration:underline;cursor:pointer}label small{display:block;color:var(--mute);font-size:.85rem;font-weight:400}#track{font-weight:700}
+@media(max-width:760px){header nav{column-gap:.75rem;font-size:.95rem}#pending .plain{margin-left:auto}}
+
+.demo{margin:0;padding:.5rem 1rem;background:var(--off1);text-align:center;font-size:.95rem}</style></head><body>
+<p class="demo">示範版：檔案、餘額和費用都是假資料，不會真的上傳或列印，重新整理就會重來</p>
+<main>
+<header><a href="#" id="home">CSIE Printing</a><nav id="nav" hidden><a href="#" id="helpLink">使用說明</a><button class="link" id="theme">深色</button><span><span id="who"></span> · 餘額 <output id="bal"></output></span><a href="#" id="logout">登出</a></nav></header>
+<p id="msg" class="err" role="alert" hidden></p>
+<section id="v-login" class="narrow" hidden><p>示範版不需要登入</p><button class="key" onclick="location.reload()">重新開始示範</button></section>
+<section id="v-home" class="narrow" hidden>
+  <input type="file" id="file" hidden>
+  <button class="key" id="drop">上傳檔案<small>或把檔案拖曳到這裡，支援 PDF、Word、JPG、PNG，上限 50 MB</small></button>
+  <p class="mute">上傳後還不會列印，下一步可以先看預覽、選單雙面和份數</p>
+  <div id="pendingWrap" hidden><h2>尚未列印的檔案</h2><ul class="jobs" id="pending"></ul><div class="pickrow" id="pickRow" hidden><label class="check"><input type="checkbox" id="all"> 全選</label><button class="key" id="together">一起列印選取的檔案</button></div></div>
+  <h2>最近的列印</h2><ul class="jobs" id="log"></ul><button class="back more" id="allLog" hidden>看全部紀錄 →</button>
+  <p class="mute">SavaPage 原本的介面（寄到信箱、信箋、轉帳、帳號設定）</p>
+</section>
+<section id="v-job" hidden>
+  <button class="back" id="back">← 返回</button>
+  <h1 id="jname"></h1><p class="mute" id="jmeta"></p>
+  <div class="grid"><div><div class="tools"><button class="plain" id="arrange">調整或刪除頁面</button><button class="plain" id="undel" hidden></button><button class="key" id="apply" hidden>套用</button><button class="plain" id="cancel" hidden>取消</button></div><p class="mute" id="moveHint" hidden>把頁面拖到兩頁中間放開，或按箭頭、直接輸入位置</p><div class="pages" id="pages"></div><button class="plain" id="more" hidden></button></div><div id="options">
+      <div class="opt" id="mergeRow" hidden><span>列印方式</span><div class="seg" id="merge"><button data-v="1" aria-pressed="true">分開列印</button><button data-v="2" aria-pressed="false">合併成一份</button></div></div>
+      <div class="opt"><span>份數</span><div class="num"><button id="minus" aria-label="減少份數">−</button><output id="copies">1</output><button id="plus" aria-label="增加份數">+</button></div></div>
+      <div class="opt"><span>列印面</span><div class="seg" id="duplex"><button data-v="1" aria-pressed="true">單面</button><button data-v="2" aria-pressed="false">雙面</button></div></div>
+      <div class="opt"><span>每面頁數</span><div class="seg" id="nup"><button data-v="1" aria-pressed="true">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="4" aria-pressed="false">4</button><button data-v="6" aria-pressed="false">6</button><button data-v="9" aria-pressed="false">9</button></div></div>
+      <div class="opt" id="rangeRow"><label for="range">頁數範圍<small>例如 1-3,5,8-</small></label><input id="range" placeholder="全部" autocomplete="off"></div>
+      <details><summary>其他設定</summary>
+        <div class="opt" id="flipRow"><span>雙面翻頁方向</span><div class="seg" id="flip"><button data-v="1" aria-pressed="true">長邊</button><button data-v="2" aria-pressed="false">短邊</button></div></div>
+        <div class="opt"><span>旋轉 180 度</span><div class="seg" id="rot"><button data-v="1" aria-pressed="true">關閉</button><button data-v="2" aria-pressed="false">開啟</button></div></div>
+        <div class="opt"><span>移除圖形</span><div class="seg" id="nogfx"><button data-v="1" aria-pressed="true">關閉</button><button data-v="2" aria-pressed="false">開啟</button></div></div>
+      </details>
+      <p id="est"></p><p class="mute" id="fit" hidden></p><label class="check" id="bigWrap" hidden><input type="checkbox" id="big"> 確定要列印這麼多</label>
+      <button class="go" id="go">列印</button>
+      <p class="mute">印表機：<span id="prn"></span><br>送出後無法在這裡取消</p>
+      <div class="row"><button class="plain" id="pdf">下載 PDF</button><button class="plain" id="del">刪除這個檔案</button></div>
+  </div></div>
+</section>
+<section id="v-log" class="narrow" hidden>
+  <button class="back" id="logBack">← 返回</button>
+  <h1>完整紀錄</h1><div class="seg" id="logKind"><button data-v="print" aria-pressed="true">列印紀錄</button><button data-v="money" aria-pressed="false">餘額變動</button></div>
+  <ul class="jobs" id="logAll"></ul><button class="plain" id="logMore" hidden>顯示更多</button>
+</section>
+<section id="v-done" class="narrow" hidden><div class="done"><h1 id="dtitle">已送出列印工作</h1><p id="dsum"></p><ul class="jobs" id="dlist"></ul><p id="track" role="status" hidden></p><p class="mute" id="pickup">請到 <span id="prn2"></span> 取件<br>幾分鐘後沒有印出來的話，請看印表機面板上的訊息，例如缺紙或卡紙</p></div><div class="row"><button class="key" id="again">列印其他檔案</button></div></section>
+<section id="v-help" class="narrow help" hidden>
+  <button class="back" id="helpBack">← 返回</button>
+  <h1>使用說明</h1>
+  <ol><li>使用工作站帳號密碼登入。</li><li>上傳檔案，看預覽。</li><li>選份數和單雙面，確認張數與費用後按「列印」。要一次列印多個檔案，先在首頁勾選，再按「一起列印」。</li><li>「分開列印」時，每個檔案都從新的一張紙開始；「合併成一份」時，後面的檔案會接著印。</li><li>「調整或刪除頁面」可以改順序或刪掉不要的頁面，刪掉的頁面在列印前可以恢復。</li><li>「下載 PDF」會套用頁面順序、頁數範圍和移除圖形，不會套用單雙面和每面頁數。</li><li>到 ARIEL（Next to Elsa）取件，不需要在機台刷卡。</li></ol>
+  <h2>檔案格式</h2>
+  <table><tr><th>可直接列印</th><td>PDF、DOC、DOCX、JPG、PNG、BMP、TIFF</td></tr><tr><th>請先看預覽</th><td>TXT、RTF、GIF</td></tr><tr><th>請先轉成 PDF</th><td>HTML、EML、MD（中文會無法顯示）</td></tr></table>
+  <h2>限制</h2>
+  <table><tr><th>檔案大小</th><td>每個檔案 50 MB</td></tr><tr><th>紙張</th><td>A4</td></tr><tr><th>色彩</th><td>黑白</td></tr><tr><th>份數</th><td>1–30 份</td></tr><tr><th>額度</th><td>每學期更新為 500 元</td></tr></table>
+  <h2>沒有印出來</h2><p>請先看印表機面板上的訊息，例如缺紙或卡紙。</p>
+</section>
+<dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle">刪除這個檔案？</h2><p id="askName"></p><p class="mute">刪除後無法復原，要列印的話需要重新上傳</p><div class="row"><button class="plain" id="askNo" autofocus>取消</button><button class="danger" id="askYes">刪除</button></div></dialog>
+</main>
+<script>// Fake SavaPage: intercepts fetch and answers in the browser. Sends no network requests
+(() => {
+  const A4 = ['iso_a4_210x297mm', 'A4', 'iso-a4'], LT = ['na_letter_8.5x11in', 'Letter', 'na-letter']; let n = 0, bal = 500;
+  const mk = (title, pages, m = A4) => ({ id: 'd' + ++n, title, pages, m }), jobs = [mk('作業三.pdf', 3), mk('期末報告.pdf', 8), mk('Lecture 5 slides.pdf', 24, LT)];
+  let slots = [], edited = false; const add = j => { for (let i = 0; i < j.pages; i++) slots.push({ j, i }); }; jobs.forEach(add);
+  let num = 263; const log = [{ n: 263, t: '上週作業.pdf', p: 2, d: new Date(Date.now() - 864e5) }], trx = [{ k: '初始分配', b: 502, d: new Date(Date.now() - 1728e5) }, { k: '印表機使用', b: 500, c: 2, p: 2, t: '上週作業.pdf', d: new Date(Date.now() - 864e5) }], sleep = ms => new Promise(r => setTimeout(r, ms));
+  const page = (t, i) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="595" height="842"><rect width="595" height="842" fill="#fff"/><text x="60" y="90" font-size="28" font-family="sans-serif" fill="#222">${t.replace(/[&<>]/g, '')}</text>${Array.from({ length: 16 }, (_, k) => `<rect x="60" y="${140 + k * 38}" width="${k % 5 === 4 ? 260 : 470}" height="10" fill="#c9cdcb"/>`).join('')}<text x="290" y="805" font-size="20" fill="#666">${i}</text></svg>`);
+  const stamp = d => { const h = d.getUTCHours(); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()} ${h < 12 ? '上午' : '下午'}${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  const reply = (o, code = '0') => ({ ok: true, json: async () => ({ result: { code }, ...o }), text: async () => o });
+  const list = (s, n) => { const x = []; (s || `1-${n}`).split(',').forEach(r => { const [a, b] = r.split('-'); for (let i = +a; i <= (b === undefined ? +a : +b || n); i++) x.push(i); }); return x; };
+  const chosen = (i, s) => { const all = i === '-1' ? slots : slots.filter(x => x.j === jobs[+i]); return list(s, all.length).map(n => all[n - 1]); };
+  // Minimal PDF for the download button; each page shows its original page number
+  const pdf = pages => { const o = ['<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}]>>`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']; pages.forEach((x, i) => { const c = `BT /F1 28 Tf 60 750 Td (CSIE Printing demo - page ${x.i + 1}) Tj ET`; o.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + i * 2} 0 R>>`, `<</Length ${c.length}>>stream\n${c}\nendstream`); }); let t = '%PDF-1.4\n'; const at = o.map((x, i) => { const p = t.length; t += `${i + 1} 0 obj\n${x}\nendobj\n`; return p; }), x = t.length; t += `xref\n0 ${o.length + 1}\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${o.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`; return new Blob([t], { type: 'application/pdf' }); };
+  // Previews: app.js builds URLs from url_template; swap them for fake pages when img.src is set
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(v) { const m = String(v).match(/^demo:(\d+)/); if (m) { const x = slots[+m[1]]; v = page(x.j.title, x.i + 1); } src.set.call(this, v); } });
+  window.fetch = async (url, { body } = {}) => {
+    await sleep(120);
+    if (String(url).startsWith('/pages/')) {
+      const { page: n, maxResults: k } = JSON.parse(body.get('data')), esc = t => t.replace(/[&<>]/g, ''), print = String(url).includes('DocLog'), src = (print ? log : trx).slice().reverse();
+      const rows = src.slice((n - 1) * k, n * k).map(x => print ? `<li><div class="sp-txt-wrap"></div><div class="sp-txt-wrap">${esc(x.t)}</div><div class="sp-txt-wrap">${x.p} 頁 • 工作 # <span>${x.n}</span> • <span>${Date.now() - x.d < 9000 ? '處理中' : '已完成'}</span> • ${x.s || '單面'} • $ ${(x.c ?? x.p).toFixed(2)}</div><p class="ui-li-aside"><span>${stamp(x.d)}</span></p></li>`
+        : `<li><h3>${x.k}</h3><div class="sp-txt-wrap"><span>$ ${x.b.toFixed(2)}</span>${x.c ? ` • <span class="sp-amount-min">$ -${x.c.toFixed(2)}</span> • ${x.p} 頁 •<div>ARIEL (${esc(x.t)})</div>` : ''}</div><p class="ui-li-aside"><span>${stamp(x.d)}</span></p></li>`);
+      return reply(`<span class="json-rsp">{"lastPage":${Math.ceil(src.length / k) || 1}}</span><ul data-role="listview">${rows.join('')}</ul>`);
+    }
+    if (String(url).startsWith('/api?')) { const q = new URLSearchParams(String(url).slice(5)); return { ok: true, headers: new Headers({ 'content-type': 'application/pdf' }), blob: async () => pdf(chosen(q.get('jobIndex'), q.get('ranges'))) }; }
+    if (body instanceof FormData) { await sleep(500); const f = body.get('file'); const j = mk(f.name, 4); jobs.push(j); add(j); return reply({}); }
+    const q = body.get('request'), dto = JSON.parse(body.get('dto') || '{}');
+    if (q === 'constants') return reply({ webPrintUploadUrl: '/upload', webPrintUploadFileParm: 'file', webPrintUploadFontParm: 'font', webPrintFileExt: '.pdf .doc .docx .jpg .jpeg .png .bmp .tif .tiff .txt .rtf .gif'.split(' '), webPrintMaxBytes: 5e7, printScalingMatch: { value: 'AUTO' }, printScalingClash: { value: 'FIT' } });
+    if (q === 'user-get-stats') return reply({ stats: { accountInfo: { balance: '$ ' + bal.toFixed(2) } } });
+    if (q === 'printer-quick-search-user') return reply({ dto: { items: [{ printer: { name: 'ARIEL', alias: 'ARIEL', location: 'Next to Elsa' } }] } });
+    if (q === 'printer-detail') return reply({ printer: { groups: [], mediaSources: [{ media: A4[0], source: 'tray-1' }] } });
+    if (q === 'inbox-job-pages') return reply({ url_template: 'demo:{0}', jobs: jobs.map(j => ({ title: j.title, pages: j.pages, media: j.m[0], mediaUi: j.m[1] })), pages: slots.map(x => ({ job: jobs.indexOf(x.j), pages: 1, media: x.j.m[2], url: `/j/${x.j.id}/p/${x.i}` })) });
+    if (q === 'inbox-is-vanilla') return reply({ vanilla: !edited });
+    if (q === 'page-move') { const p = body.get('position') - 1, take = chosen('-1', body.get('ranges')), before = slots.slice(0, p).filter(x => !take.includes(x)), rest = slots.filter(x => !take.includes(x) && !before.includes(x)); slots = [...before, ...take, ...rest]; edited = true; return reply({}); }
+    if (q === 'page-delete') { const cut = chosen('-1', body.get('ranges')); slots = slots.filter(x => !cut.includes(x)); edited = true; return reply({}); }
+    if (q === 'inbox-job-edit') { const j = jobs[+body.get('ijob')], at = slots.findIndex(x => x.j === j); slots = slots.filter(x => x.j !== j); slots.splice(at, 0, ...Array.from({ length: j.pages }, (_, i) => ({ j, i }))); return reply({}); }
+    if (q === 'inbox-job-delete') { const j = jobs.splice(+body.get('ijob'), 1)[0]; slots = slots.filter(x => x.j !== j); return reply({}); }
+    if (q === 'printer-print') {
+      const take = chosen(dto.jobIndex, dto.ranges), cost = Math.ceil(take.length / dto.options['number-up']) * dto.copies;
+      if (dto.calcCostMode) return reply({ dto: { cost: '$ ' + cost.toFixed(2) } });
+      if (cost > bal) return reply({ result: { code: '2', txt: '餘額不足' } });
+      const whole = dto.clearScope === 'JOBS' ? slots.filter(x => x.j === take[0].j) : take, d = new Date(); bal -= cost; slots = slots.filter(x => !whole.includes(x)); jobs.splice(0, jobs.length, ...jobs.filter(j => slots.some(x => x.j === j)));
+      log.push({ n: ++num, t: dto.jobName, p: take.length, c: cost, s: dto.options.sides === 'one-sided' ? '單面' : '雙面', d }); trx.push({ k: '印表機使用', b: bal, c: cost, p: take.length, t: dto.jobName, d }); return reply({});
+    }
+    return reply({});
+  };
+})();
+</script>
+<script>/* CSIE Printing: a simpler print page for SavaPage. Must be served from the same origin as SavaPage,
+   because it calls /api with SavaPage's session cookie. Set window.CSIE_TEST = true to block real print jobs. */
+(() => {
+  if (localStorage['csie.theme'] === 'dark') document.documentElement.dataset.theme = 'dark';
+  const $ = s => document.querySelector(s), VIEWS = ['login', 'home', 'job', 'done', 'log', 'help'], PREVIEW = 12;
+  let vanilla = true, merged = false, order = null, limit = PREVIEW, drawn = '';
+  let user = 'demo', printer = null, tray = null, defaults = {}, conf = {}, jobs = [], sel = [], picked = new Set(), trouble = new Map(), tracking = 0, o = {}, costSeq = 0, costTimer, from = 'home', busy = false;
+
+  const show = v => { VIEWS.forEach(x => $('#v-' + x).hidden = x !== v); $('#nav').hidden = v === 'login'; scrollTo(0, 0); };
+  const say = t => { $('#msg').textContent = (t || '').replace(/。$/, ''); $('#msg').hidden = !t; };
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const text = html => new DOMParser().parseFromString(String(html ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+
+  const money = s => String(s ?? '').replace(/^\s*\$\s*/, 'NT$');
+
+  async function api(request, extra = {}) {
+    const r = await fetch('/api', { method: 'POST', body: new URLSearchParams({ request, webAppType: 'USER', ...(user && request !== 'login' ? { user } : {}), ...extra }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
+    const j = await r.json().catch(() => { throw Error('伺服器沒有正常回應，請再試一次'); });
+    if (j.result.code === '9') { show('login'); throw Object.assign(Error('請重新登入'), { fromServer: true }); }
+    if (j.result.code !== '0') throw Object.assign(Error(text(j.result.txt) || '發生錯誤，請再試一次'), { fromServer: true });
+    return j;
+  }
+  // Identify documents by SavaPage's file id, not by position, so we never touch the wrong one
+  async function loadJobs() {
+    // SavaPage returns details for only a few pages at a time and lumps the rest together (sometimes across files), so ask again for the missing ones
+    const ask = n => api('inbox-job-pages', { 'first-detail-page': String(n), 'unique-url-value': String(Date.now()), base64: 'false' });
+    const [j, v] = await Promise.all([ask(0), api('inbox-is-vanilla')]), slots = [];
+    const fill = r => { let g = 0; for (const p of r.pages) { const m = p.url.match(/\/j\/([^/]+)(?:\/p\/(\d+))?/) || []; slots[g] = { job: p.job, id: m[1], src: +(m[2] || 0), media: p.media }; g += p.pages; } return g; };
+    const total = fill(j), starts = []; let at = 0;
+    // vanilla: no page has been moved or deleted. Once edited, SavaPage refuses to print a single document, so use page ranges over the whole inbox
+    vanilla = v.vanilla !== false; j.jobs.forEach(x => { starts.push(at); at += x.pages; });
+    const need = vanilla ? starts.filter(g => g < total) : Array.from({ length: total }, (_, g) => g);
+    for (const g of need) if (!slots[g]) { if (fill(await ask(g + 1)) !== total || !slots[g]) throw Error('檔案清單有變動，請重新整理'); }
+    const stamp = Date.now(), url = n => j.url_template.replace('{0}', n).replace('{1}', stamp);
+    jobs = j.jobs.map((x, i) => ({ index: i, title: x.title, pages: 0, landscape: !!x.landscapeView, media: x.media, mediaUi: x.mediaUi, sizes: new Set(), id: null, pos: [], src: [] }));
+    if (vanilla) jobs.forEach((x, i) => { x.id = slots[starts[i]]?.id; for (let k = 0; k < j.jobs[i].pages; k++) { x.pos.push(starts[i] + k); x.src.push(k); } });
+    slots.forEach((p, g) => { const x = jobs[p.job]; if (!x) return; x.sizes.add(p.media); if (!vanilla) { x.id = p.id; x.pos.push(g); x.src.push(p.src); } });
+    jobs = jobs.filter(x => x.pos.length); // after reordering, deleted documents stay in the list with no pages
+    jobs.forEach(x => { x.pages = x.pos.length; x.gone = j.jobs[x.index].pages - x.pages; x.img = n => url(x.pos[n]); });
+    return jobs;
+  }
+  async function findAll(ids) { const all = await loadJobs(); return ids.map(id => { const f = all.find(x => x.id === id); if (!f) throw Error('找不到檔案，可能已經列印或刪除'); return f; }); }
+  const find = async id => (await findAll([id]))[0];
+  async function balance() { const j = await api('user-get-stats'); $('#bal').textContent = money(j.stats.accountInfo.balance); $('#who').textContent = user; }
+
+  // SavaPage shows UTC; convert to Taiwan time, or leave as is if the format is unknown
+  function when(s) {
+    const m = s.match(/(\d{4})\/(\d+)\/(\d+)\s*(上午|下午)(\d+):(\d+)/); if (!m) return s;
+    const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], (+m[5] % 12) + (m[4] === '下午' ? 12 : 0), +m[6]));
+    return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  }
+  // Print history and balance changes are parsed from SavaPage's HTML. Most likely part to break after an upgrade
+  async function records(kind, page, max) {
+    const print = kind === 'print', input = print ? { select: { doc_type: 'PRINT' }, sort: { field: 'date', ascending: false } } : { select: { user_id: null, account_id: null, trxType: null, date_from: null, date_to: null, text: null }, sort: { field: 'TRX_DATE', ascending: false } };
+    const r = await fetch(`/pages/${print ? 'DocLogPage' : 'AccountTrxPage'}?sp-app=USER`, { method: 'POST', body: new URLSearchParams({ user, data: JSON.stringify({ page, maxResults: max, ...input }) }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
+    if (!r.ok) throw Error('讀不到紀錄，請再試一次');
+    const d = new DOMParser().parseFromString(await r.text(), 'text/html'), clean = x => (x?.textContent || '').replace(/\s+/g, ' ').trim(); let last = 1;
+    if (d.querySelector('#sp-button-continue-after-expire')) { show('login'); throw Error('請重新登入'); }
+    try { last = JSON.parse(d.querySelector('.json-rsp').textContent).lastPage || 1; } catch { /* no paging info: assume one page */ }
+    const rows = [...d.querySelectorAll('ul[data-role=listview] > li')].map(li => {
+      const w = [...li.querySelectorAll('div.sp-txt-wrap')], time = when(clean(li.querySelector('.ui-li-aside span')) || clean(li.querySelector('.ui-li-aside')));
+      const info = (print ? clean(w[2]) : clean(w[0])).split('•').map(x => x.trim()), pages = info.find(x => /\d+ (頁|page)/i.test(x)) || '', at = info.findIndex(x => /#\s*\d+/.test(x)); // "工作 # 263 • 已完成": the status comes right after the job number
+      if (print) return { title: clean(w[1]), pages, time, num: +(info[at]?.match(/\d+/)?.[0] || 0), state: at < 0 ? clean(w[2]?.querySelector('.sp-txt-valid, .sp-txt-warn, .sp-txt-error')) : info[at + 1] || '', sides: info.find(x => /^(單面|雙面)$/.test(x)) || '', cost: money(info.find(x => /^\$/.test(x)) || '') };
+      const amount = clean(w[0]?.querySelector('[class*=sp-amount]')).replace(/\$ ?-/, '−NT$').replace(/^\$ ?/, '+NT$'), file = clean(w[0]?.querySelector('div')).replace(/^[^(]*\((.*)\)$/, '$1');
+      return { title: clean(li.querySelector('h3')) + (file ? `：${file}` : ''), pages, time, cost: amount, left: `餘額 ${money(info[0])}` };
+    });
+    return { rows, last };
+  }
+  const grade = s => /完成|completed/i.test(s) ? 'good' : /取消|中止|中斷|失敗|錯誤|過期|cancel|abort|fail|error|expired/i.test(s) ? 'bad' : 'wait';
+  const badge = (s, cls = grade(s)) => el('span', s, 'badge ' + cls);
+  const line = (x, full) => { const li = el('li'); li.append(el('b', x.title), el('span', (full ? [x.pages, x.sides, x.cost, x.left, x.time] : [x.pages, x.time]).filter(Boolean).join(' · '))); if (x.state) li.append(badge(x.state)); return li; };
+  async function loadLog() { const { rows } = await records('print', 1, 5); $('#log').replaceChildren(...(rows.length ? rows.map(x => line(x)) : [el('li', '還沒有列印紀錄', 'mute')])); $('#allLog').hidden = false; }
+  let logKind = 'print', logPage = 1;
+  async function openLog(kind, page = 1) {
+    logKind = kind; logPage = page; show('log'); $('#logKind').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === kind)); if (page === 1) $('#logAll').replaceChildren(el('li', '載入中', 'mute')); $('#logMore').hidden = true;
+    const { rows, last } = await records(kind, page, 20); if (page === 1) $('#logAll').replaceChildren();
+    $('#logAll').append(...rows.map(x => line(x, true))); if (!$('#logAll').children.length) $('#logAll').append(el('li', '還沒有紀錄', 'mute')); $('#logMore').hidden = page >= last;
+  }
+  async function home() {
+    show('home'); await loadJobs();
+    $('#pendingWrap').hidden = !jobs.length;
+    $('#pending').replaceChildren(...jobs.map(f => { const li = el('li'), b = el('button', '預覽與列印', 'plain'); b.onclick = () => run(() => openJobs([f.id]));
+      const label = el('label', null, 'pick'), c = el('input'); c.type = 'checkbox'; c.value = f.id; c.checked = picked.has(f.id); c.hidden = jobs.length < 2; c.onchange = () => { c.checked ? picked.add(f.id) : picked.delete(f.id); pick(); };
+      label.append(c, el('b', f.title)); li.append(label, el('span', f.pages + ' 頁'), badge(...(trouble.get(f.id) || ['待列印', 'wait'])), b); return li; }));
+    pick();
+    await Promise.all([balance(), loadLog()]);
+  }
+
+  // Printing together needs at least two selected files
+  function pick() {
+    picked = new Set(jobs.map(x => x.id).filter(id => picked.has(id))); $('#pickRow').hidden = jobs.length < 2;
+    $('#all').checked = picked.size === jobs.length; $('#together').disabled = picked.size < 2; $('#together').textContent = picked.size < 2 ? '一起列印選取的檔案' : `一起列印選取的 ${picked.size} 個檔案`;
+  }
+
+  // Printing one file, several files as separate jobs (apart), or several as one job (merged)
+  const apart = () => sel.length > 1 && !merged, flat = () => sel.flatMap(job => job.pos.map((_, i) => ({ job, i }))), units = () => apart() ? sel.map(x => [x]) : [sel];
+  async function openJobs(ids) {
+    sel = await findAll(ids); merged = false; o = { copies: 1, duplex: 1, nup: 1, flip: 1, rot: 1, nogfx: 1 }; $('#range').value = ''; $('#big').checked = false; $('#v-job details').open = false;
+    document.querySelectorAll('#v-job .seg').forEach(g => g.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === 0)));
+    refresh(); show('job');
+  }
+  function refresh() {
+    const many = sel.length > 1, cur = sel[0], odd = sel.filter(resize); order = null; limit = PREVIEW; images.clear(); drawn = '';
+    $('#mergeRow').hidden = !many; $('#del').hidden = many; $('#rangeRow').hidden = $('#pdf').hidden = apart();
+    $('#jname').textContent = many ? `${merged ? '合併' : '一起'}列印 ${sel.length} 個檔案` : cur.title;
+    $('#jmeta').textContent = merged ? `共 ${flat().length} 頁\n所有檔案接成一份，後面的檔案會接著印，不會從新的一張紙開始` : many ? '每個檔案都用相同的設定、列印全部頁數，並照下面的順序分開送出\n這裡只顯示每個檔案的第 1 頁' : `共 ${cur.pages} 頁`;
+    $('#fit').hidden = !odd.length; $('#fit').textContent = many ? `有 ${odd.length} 個檔案的紙張大小不是 A4，會縮放成 A4 列印` : odd.length && cur.sizes.size > 1 ? '這個檔案有不同大小的頁面，會縮放成 A4 列印' : `這個檔案的紙張大小是 ${cur.mediaUi || '其他尺寸'}，會縮放成 A4 列印`;
+    controls(); calc();
+  }
+  // Load each page image once and move the same element around when options change
+  const images = new Map();
+  function image({ job, i }) {
+    const key = `${job.id}/${i}`;
+    if (!images.has(key)) { const im = el('img'); im.alt = `${job.title} 第 ${i + 1} 頁`; im.draggable = false; im.onerror = () => { const t = el('span', '無法預覽', 'noimg'); im.replaceWith(t); images.set(key, t); }; images.set(key, im); im.src = job.img(i); }
+    return images.get(key);
+  }
+  function picks(spec, pages) { const a = []; if (isNaN(count(spec, pages))) return a; const s = new Set(); spec ? spec.split(',').forEach(p => { const [x, y] = p.split('-'); for (let i = +x; i <= (y === undefined ? +x : +y || pages); i++) s.add(i - 1); }) : Array.from({ length: pages }, (_, i) => s.add(i)); return [...s].sort((x, y) => x - y); }
+  const GRID = { 1: [1, 1], 2: [2, 1], 4: [2, 2], 6: [3, 2], 9: [3, 3] };
+  // Preview: each cell is one printed side, following pages per side, duplex and page range
+  function draw() {
+    const moving = !!order, many = sel.length > 1 && (moving || !merged), all = many ? sel.map(job => ({ job, i: 0 })) : flat(), list = order || (many ? sel.map((_, i) => i) : picks(spec(), all.length)), nup = moving || many ? 1 : o.nup;
+    const key = JSON.stringify([list, nup, o.duplex, limit, moving, merged]); if (key === drawn) return; drawn = key;
+    const faces = Math.ceil(list.length / nup), n = Math.min(faces, limit), wide = !many && sel[0].landscape, turn = nup === 2 || nup === 6, box = $('#pages'); // the sheet is landscape for 2 and 6 pages per side
+    let [c, r] = GRID[nup]; if (turn && wide) [c, r] = [r, c];
+    box.className = 'pages' + (nup > 1 && turn !== wide ? ' wide' : '');
+    box.replaceChildren(...Array.from({ length: n }, (_, f) => {
+      const fg = el('figure'), sheet = el('div', null, 'sheet'), cap = el('figcaption'), items = list.slice(f * nup, f * nup + nup);
+      sheet.style.gridTemplate = `repeat(${r}, minmax(0, 1fr)) / repeat(${c}, minmax(0, 1fr))`; if (nup > 1 && turn !== wide || nup === 1 && wide) sheet.classList.add('flat');
+      sheet.append(...items.map(i => image(all[i]))); fg.append(sheet, cap);
+      if (moving) cap.append(...mover(f, list.length)), dragging(fg, f);
+      if (many) cap.append(el('div', `${sel[items[0]].title}（${sel[items[0]].pages} 頁）`));
+      else if (!moving) cap.textContent = (o.duplex === 2 ? `第 ${Math.floor(f / 2) + 1} 張${f % 2 ? '背面' : '正面'}` : nup > 1 ? `第 ${f + 1} 張` : '') + (nup > 1 ? `：${items[0] + 1}${items.length > 1 ? `–${items.at(-1) + 1}` : ''} 頁` : `${o.duplex === 2 ? '：' : ''}${items[0] + 1}`);
+      return fg;
+    }));
+    $('#more').hidden = n >= faces; $('#more').textContent = `顯示更多（還有 ${faces - n} ${nup > 1 ? '面' : many ? '個' : '頁'}）`;
+  }
+  // Reordering happens on screen first; SavaPage is changed only on apply
+  function moveTo(a, b) { b = Math.max(0, Math.min(order.length - 1, b)); if (a === b || isNaN(b)) return; order.splice(b, 0, order.splice(a, 1)[0]); draw(); }
+  function mover(f, total) {
+    const wrap = el('div', null, 'mover'), l = el('button', '←'), n = el('input'), r = el('button', '→'), what = sel.length > 1 ? '檔案' : '頁';
+    l.disabled = f === 0; r.disabled = f === total - 1; l.setAttribute('aria-label', `往前移一個位置`); r.setAttribute('aria-label', `往後移一個位置`);
+    n.value = f + 1; n.inputMode = 'numeric'; n.setAttribute('aria-label', `移到第幾個位置（目前第 ${f + 1} ${what === '頁' ? '頁' : '個'}）`);
+    l.onclick = () => moveTo(f, f - 1); r.onclick = () => moveTo(f, f + 1); n.onchange = () => { const v = parseInt(n.value, 10); if (isNaN(v)) n.value = f + 1; else { moveTo(f, v - 1); if (n.isConnected) n.value = f + 1; } };
+    wrap.append(l, n, r);
+    if (sel.length === 1) { const x = el('button', '✕', 'cut'); x.setAttribute('aria-label', `刪除第 ${f + 1} 頁`); x.title = '刪除這一頁'; x.disabled = total === 1; x.onclick = () => { order.splice(f, 1); draw(); }; wrap.append(x); }
+    return [wrap];
+  }
+  // Drag and drop: insert at the gap nearest the pointer, marked with a line
+  let dragged = null;
+  function dragging(fg, f) {
+    fg.draggable = true;
+    fg.ondragstart = e => { dragged = f; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => dragged === f && fg.classList.add('lifted')); };
+    fg.ondragend = () => { dragged = null; fg.classList.remove('lifted'); $('#pages .gap')?.remove(); };
+  }
+  function gapAt(e) {
+    const r = [...document.querySelectorAll('#pages figure')].map((x, i) => ({ i, ...x.getBoundingClientRect().toJSON() })), off = x => Math.max(x.top - e.clientY, e.clientY - x.bottom, 0);
+    const near = Math.min(...r.map(off)), row = r.filter(x => off(x) === near), line = row.filter(x => Math.abs(x.top - row[0].top) < 5), next = line.find(x => e.clientX < (x.left + x.right) / 2), last = line.at(-1);
+    return next ? { at: next.i, x: next.left, box: next } : { at: last.i + 1, x: last.right, box: last };
+  }
+  function dragOver(e) {
+    if (dragged === null || !order) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const g = gapAt(e), box = $('#pages'), b = box.getBoundingClientRect(), line = $('#pages .gap') || box.appendChild(el('i', null, 'gap')), half = 6; // half of the 12px gap between pages
+    line.hidden = g.at === dragged || g.at === dragged + 1; // same position, nothing to mark
+    line.style.cssText = `left:${g.x + (g.at === g.box.i ? -half : half) - b.left + box.scrollLeft - 2}px;top:${g.box.top - b.top + box.scrollTop}px;height:${g.box.height}px`;
+  }
+  function dropped(e) { if (dragged === null || !order) return; e.preventDefault(); const a = dragged, g = gapAt(e).at; dragged = null; $('#pages .gap')?.remove(); document.querySelector('.lifted')?.classList.remove('lifted'); moveTo(a, g > a ? g - 1 : g); }
+  function arrange(on) {
+    const contiguous = sel.length > 1 || sel[0].pos.every((p, i) => p === sel[0].pos[0] + i);
+    if (on && !contiguous) return say('這個檔案的頁面和其他檔案混在一起，請到 SavaPage 原本的介面調整');
+    order = on ? Array.from({ length: sel.length > 1 ? sel.length : sel[0].pages }, (_, i) => i) : null; controls(); say(''); if (on) draw(); else calc();
+  }
+  function controls() {
+    const m = !!order, can = sel.length > 1 || sel[0].pages > 1; $('#arrange').hidden = m || !can; $('#arrange').textContent = sel.length > 1 ? '調整檔案順序' : '調整或刪除頁面'; $('#undel').hidden = m || sel.length > 1 || !sel[0].gone; $('#undel').textContent = `恢復刪除的 ${sel[0].gone} 頁和原本順序`; $('#apply').hidden = $('#cancel').hidden = $('#moveHint').hidden = !m; $('#moveHint').textContent = `把${sel.length > 1 ? '檔案拖到兩個檔案' : '頁面拖到兩頁'}中間放開，或按箭頭、直接輸入位置\n${sel.length > 1 ? '' : '按 ✕ 刪除那一頁，之後可以恢復\n'}完成後按「套用」`; $('#options').inert = m; $('#options').classList.toggle('off', m);
+  }
+  async function applyOrder() {
+    if (sel.length > 1) { sel = order.map(i => sel[i]); return refresh(); }
+    let job = await find(sel[0].id); same(job, sel[0]); const want = order.map(i => job.src[i]), cut = job.pos.filter((_, i) => !order.includes(i));
+    try {
+      if (cut.length) { await api('page-delete', { ranges: ranges(cut.map(p => p + 1)) }); job = await find(job.id); }
+      const now = job.src.slice(), base = job.pos[0];
+      for (let i = 0; i < want.length; i++) { const at = now.indexOf(want[i], i); if (at !== i) { await api('page-move', { ranges: String(base + at + 1), position: String(base + i + 1) }); now.splice(i, 0, now.splice(at, 1)[0]); } }
+    } finally { sel = [await find(job.id)]; refresh(); }
+    if (sel[0].src.join() !== want.join()) throw Error('沒有完全套用，請看左邊的預覽確認目前的頁面');
+  }
+  async function undelete() { const job = await find(sel[0].id); await api('inbox-job-edit', { ijob: String(job.index), data: JSON.stringify({ rotate: false, undelete: true }) }); sel = [await find(job.id)]; refresh(); }
+  // SavaPage always prints in ascending page order, so for merged jobs move the files to the front if the inbox order differs from the screen
+  async function gather(list) {
+    const ids = list.map(x => x.id), sorted = x => x.flatMap(j => j.pos).every((p, i, a) => !i || p > a[i - 1]); let now = await findAll(ids); now.forEach((x, i) => same(x, list[i]));
+    if (sorted(now)) return now;
+    for (const id of ids.slice().reverse()) { const x = await find(id); if (x.pos.at(-1) !== x.pages - 1) await api('page-move', { ranges: ranges(x.pos.map(p => p + 1)), position: '1' }); }
+    now = await findAll(ids); now.forEach((x, i) => same(x, list[i])); if (!sorted(now)) throw Error('檔案順序沒有排好，請重新打開再試一次'); return now;
+  }
+  // An unedited single file can be addressed directly; otherwise use page numbers over the whole inbox
+  const target = list => list.length === 1 && vanilla ? { jobIndex: String(list[0].index), ranges: mine() && ranges(picks(mine(), list[0].pages).map(i => i + 1)) } : { jobIndex: '-1', ranges: ranges((a => picks(mine(), a.length).map(i => a[i] + 1))(list.flatMap(x => x.pos)).sort((a, b) => a - b)) };
+  const nameOf = list => list.length > 1 ? `${list[0].title} 等 ${list.length} 個檔案` : list[0].title;
+  async function pdf() {
+    if (isNaN(count(mine(), flat().length))) throw Error('頁數範圍格式不正確');
+    const list = merged ? await gather(sel) : await findAll(sel.map(x => x.id)); list.forEach((x, i) => same(x, sel[i])); sel = list; refreshImages();
+    const r = await fetch('/api?' + new URLSearchParams({ webAppType: 'USER', request: 'pdf', user, ...target(list), PdfOutDto: JSON.stringify({ removeGraphics: o.nogfx === 2, ecoprint: false, grayscale: false, rasterize: false, links: false }), unique: String(Date.now()) })).catch(() => { throw Error('連線中斷，請再試一次'); });
+    if (!/pdf/.test(r.headers.get('content-type') || '')) throw Error('無法下載 PDF，請重新打開檔案再試一次');
+    const a = el('a'), url = URL.createObjectURL(await r.blob()); a.href = url; a.download = nameOf(list).replace(/\.[^.\s]{1,5}(?=$| 等 )/, '') + '.pdf'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  function refreshImages() { images.clear(); drawn = ''; draw(); } // image URLs change after pages move
+  function count(spec, pages) {
+    if (!spec) return pages; const seen = new Set();
+    for (const p of spec.split(',')) { const m = p.match(/^(\d+)(?:-(\d*))?$/); if (!m) return NaN; const a = +m[1], b = m[2] === undefined ? a : m[2] ? +m[2] : pages; if (a < 1 || b > pages || a > b) return NaN; for (let i = a; i <= b; i++) seen.add(i); }
+    return seen.size;
+  }
+  const spec = () => $('#range').value.replace(/\s/g, '').replace(/[，、]/g, ',').replace(/,+$/, '');
+  // If the file does not match the paper in the tray (e.g. Letter), SavaPage cannot pick a tray, so set the tray and scale to fit
+  const resize = job => !!tray && (job.media !== tray.media || job.sizes.size > 1);
+  // Format page numbers as "1-3,5"
+  const ranges = a => { const out = []; for (let i = 0; i < a.length; i++) { let k = i; while (a[k + 1] === a[k] + 1) k++; out.push(k > i ? `${a[i]}-${a[k]}` : String(a[i])); i = k; } return out.join(','); };
+  const mine = () => apart() ? '' : spec();
+  const dto = (list, costOnly) => { const fit = list.some(resize), at = target(list); return {
+    calcCostMode: costOnly, user, accountId: null, printer: printer.name, readerName: null, jobName: nameOf(list), jobIndex: at.jobIndex, landscapeView: list[0].landscape, pageScaling: fit ? conf.fit : conf.scaling,
+    copies: o.copies, ranges: at.ranges, collate: true, removeGraphics: o.nogfx === 2, ecoprint: false, clearScope: at.jobIndex === '-1' ? 'PAGES' : 'JOBS', separateDocs: null, archive: false,
+    options: { ...defaults, ...(fit ? { 'media-source': tray.source, media: tray.media } : {}), sides: o.duplex === 1 ? 'one-sided' : o.flip === 1 ? 'two-sided-long-edge' : 'two-sided-short-edge', 'number-up': String(o.nup), 'org.savapage.int-page-rotate180': o.rot === 2 ? '1' : '0' },
+    delegation: null, jobTicket: false, jobTicketType: 'PRINT', jobTicketDomain: null, jobTicketUse: null, jobTicketTag: null, jobTicketCopyPages: null, jobTicketDate: null, jobTicketHrs: null, jobTicketMin: null, jobTicketRemark: null }; };
+  function calc() {
+    const ns = apart() ? sel.map(x => x.pages) : [count(spec(), flat().length)], e = $('#est'), go = $('#go'), seq = ++costSeq; clearTimeout(costTimer);
+    $('#copies').textContent = o.copies; $('#flipRow').hidden = o.duplex === 1; go.disabled = true; go.textContent = '列印';
+    if (ns.some(isNaN)) { e.textContent = `頁數範圍格式不正確，或超出 1-${flat().length}`; e.className = 'warn'; $('#bigWrap').hidden = true; return; }
+    const sum = f => ns.reduce((a, n) => a + f(Math.ceil(n / o.nup)), 0) * o.copies, total = sum(x => x), sheets = sum(x => Math.ceil(x / o.duplex)); // every file starts on a new sheet
+    draw();
+    e.className = ''; e.textContent = `${apart() ? `${sel.length} 個檔案，共 ` : ''}${ns.reduce((a, n) => a + n)} 頁 × ${o.copies} 份，約 ${sheets} 張紙`; $('#bigWrap').hidden = total <= 100; o.sum = e.textContent;
+    costTimer = setTimeout(async () => {
+      try {
+        const costs = [];
+        for (const x of units()) { const j = await api('printer-print', { dto: JSON.stringify(dto(x, true)) }); if (seq !== costSeq) return; costs.push(money(text(j.dto && j.dto.cost))); }
+        o.cost = addCosts(costs); go.textContent = `列印 · ${o.cost}`; go.disabled = total > 100 && !$('#big').checked; say('');
+      } catch (err) { if (seq === costSeq) say(err.message); }
+    }, 350);
+  }
+  const addCosts = c => { if (c.length === 1) return c[0]; const n = c.map(x => parseFloat(x.replace(/[^\d.]/g, ''))); return n.some(isNaN) ? c.join(' + ') : c[0].replace(/[\d.,]+/, n.reduce((a, b) => a + b).toFixed(2)); };
+  const same = (a, b) => { if (a.title !== b.title || a.pages !== b.pages || a.src.join() !== b.src.join()) throw Error('檔案內容有變動，請重新打開'); };
+  // Send jobs one by one. Printed files are cleared and positions shift, so look them up again before each job. Stop on the first error and list each result
+  async function print() {
+    const list = units(); (await findAll(sel.map(x => x.id))).forEach((x, i) => same(x, sel[i]));
+    if (window.CSIE_TEST) throw Error('測試模式：沒有送出列印');
+    const last = await newest(), state = list.map(() => ['沒有送出', 'bad']), names = list.map(nameOf); let ok = 0, fail = null;
+    for (const x of list) {
+      let sending = false;
+      try { const now = await gather(x); sending = true; await api('printer-print', { dto: JSON.stringify(dto(now, false)) }); state[ok++] = ['已送出', 'wait']; x.forEach(f => { picked.delete(f.id); trouble.delete(f.id); }); }
+      catch (e) {
+        const unsure = sending && !e.fromServer; if (unsure) x.forEach(f => picked.delete(f.id)); // unselect to avoid printing twice
+        x.forEach(f => trouble.set(f.id, unsure ? ['無法確認有沒有送出', 'unsure'] : ['列印失敗', 'bad']));
+        if (list.length === 1) throw unsure ? Error('連線中斷，無法確認有沒有送出，請先回首頁看「最近的列印」') : e;
+        fail = e; if (unsure) state[ok] = ['無法確認有沒有送出，請先看「最近的列印」', 'unsure']; break;
+      }
+    }
+    $('#dtitle').textContent = fail ? `已送出 ${ok} 個檔案，共 ${list.length} 個` : '已送出列印工作'; $('.done').classList.toggle('part', !!fail);
+    $('#dsum').textContent = fail ? fail.message.replace('，請再試一次', '') : `${o.sum}，${o.cost}`;
+    const tags = state.map(s => badge(...s)); $('#dlist').replaceChildren(...names.map((n, i) => { const li = el('li'); li.append(el('b', n), tags[i]); return li; }));
+    $('#pickup').hidden = !ok; show('done'); if (!fail) await balance(); else await balance().catch(() => show('done'));
+    track(names.slice(0, ok), tags, last);
+  }
+  // After sending, find records with a job number newer than before and update their status. If records cannot be read, skip tracking; printing is unaffected
+  const newest = () => records('print', 1, 20).then(r => Math.max(0, ...r.rows.map(x => x.num)), () => null);
+  async function track(names, tags, last) {
+    const id = ++tracking, note = $('#track'), tell = (t, cls = '') => { note.textContent = t; note.className = cls; }; note.hidden = !names.length || last === null; if (note.hidden) return;
+    const here = () => id === tracking && !$('#v-done').hidden; tell('正在等印表機回報，這裡會自動更新');
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 4000)); if (!here()) return;
+      const got = await records('print', 1, 20).catch(() => null); if (!here()) return; if (!got) continue;
+      const rows = got.rows.filter(x => x.num > last).sort((a, b) => a.num - b.num), exact = rows.length === names.length, used = new Set();
+      const mine = names.map((n, k) => { const x = rows.find(x => x.title === n && !used.has(x)) || (exact ? rows[k] : null); if (x) used.add(x); return x; });
+      mine.forEach((x, k) => { if (x?.state) { tags[k].textContent = x.state; tags[k].className = 'badge ' + grade(x.state); } });
+      const g = mine.map(x => x?.state ? grade(x.state) : 'wait'); if (g.includes('wait')) continue;
+      return g.includes('bad') ? tell('有檔案沒有印出來，請看印表機面板上的訊息', 'warn') : tell(names.length < tags.length ? '已送出的檔案印好了，其他檔案還沒有列印' : '列印已完成，可以去取件了', 'ok');
+    }
+    tell('等了一段時間還沒有完成，請到印表機看面板上的訊息', 'warn');
+  }
+  async function upload(file) {
+    if (!file) return; const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+    if (!conf.ext.includes(ext)) throw Error('不支援這種檔案，請先轉成 PDF');
+    if (file.size > conf.max) throw Error('檔案超過 50 MB');
+    const before = new Set((await loadJobs()).map(x => x.id)), label = $('#drop').firstChild, old = label.textContent; label.textContent = '上傳中…';
+    try {
+      const fd = new FormData(); fd.append(conf.field, file);
+      const r = await fetch(conf.url + (ext === '.txt' ? `?${conf.font}=CJK` : ''), { method: 'POST', body: fd }), j = await r.json();
+      if (j.result.code !== '0') throw Error(text(j.result.txt) || '上傳失敗');
+      for (let i = 0; i < 10; i++) { const f = (await loadJobs()).find(x => !before.has(x.id)); if (f) return await openJobs([f.id]); await new Promise(s => setTimeout(s, 1000)); }
+      throw Error('檔案已上傳，但還沒處理完，請稍後重新整理');
+    } finally { label.textContent = old; }
+  }
+  async function run(f) { if (busy) return; busy = true; document.body.classList.add('busy'); say(''); try { await f(); } catch (e) { say(e.message); } finally { busy = false; document.body.classList.remove('busy'); } }
+
+  async function start() {
+    const c = await api('constants', { authMode: '' }); conf = { url: c.webPrintUploadUrl, field: c.webPrintUploadFileParm, font: c.webPrintUploadFontParm, ext: c.webPrintFileExt, max: c.webPrintMaxBytes, scaling: c.printScalingMatch.value, fit: c.printScalingClash.value };
+    if (!user) return show('login');
+    const q = await api('printer-quick-search-user', { dto: JSON.stringify({ filter: '', jobTicket: null, maxResults: 2 }) }); if (!q.dto.items.length) throw Error('目前沒有可用的印表機');
+    printer = q.dto.items[0].printer; const d = await api('printer-detail', { printer: printer.name }); defaults = {}; tray = d.printer.mediaSources?.[0] || null;
+    d.printer.groups.forEach(g => g.options.forEach(x => defaults[x.keyword] = x.defchoice));
+    $('#prn').textContent = $('#prn2').textContent = printer.location ? `${printer.alias}（${printer.location}）` : printer.alias; await home();
+  }
+
+  if ($('#loginForm')) $('#loginForm').onsubmit = e => { e.preventDefault(); const f = e.target; run(async () => {
+    const name = f.u.value.trim(), authPw = f.p.value; f.p.value = ''; // the password goes only to SavaPage's /api, is cleared right away and never stored
+    const j = await api('login', { dto: JSON.stringify({ webAppType: 'USER', authMode: 'name', authId: name, authPw, authToken: null, assocCardNumber: null }) }); user = j.id || name; localStorage['sp.auth.user.name'] = user; await start(); }); };
+  $('#logout').onclick = e => { e.preventDefault(); run(async () => { await api('logout', { dto: JSON.stringify({ authToken: localStorage['sp.auth.user.token'] || null }) }); user = ''; delete localStorage['sp.auth.user.name']; delete localStorage['sp.auth.user.token']; show('login'); }); };
+  $('#drop').onclick = () => $('#file').click(); $('#file').onchange = e => { const f = e.target.files[0]; run(() => upload(f)).then(() => e.target.value = ''); };
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(n => addEventListener(n, e => { e.preventDefault(); $('#drop').classList.toggle('over', n === 'dragenter' || n === 'dragover'); if (n === 'drop' && !$('#v-home').hidden) run(() => upload(e.dataTransfer.files[0])); }));
+  $('#plus').onclick = () => { o.copies = Math.min(30, o.copies + 1); calc(); }; $('#minus').onclick = () => { o.copies = Math.max(1, o.copies - 1); calc(); };
+  ['duplex', 'nup', 'flip', 'rot', 'nogfx'].forEach(k => $('#' + k).onclick = e => { if (!e.target.dataset.v) return; o[k] = +e.target.dataset.v; $('#' + k).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); calc(); });
+  $('#all').onchange = e => { document.querySelectorAll('#pending input').forEach(c => { c.checked = e.target.checked; c.checked ? picked.add(c.value) : picked.delete(c.value); }); pick(); };
+  $('#together').onclick = () => run(() => openJobs(jobs.map(x => x.id).filter(id => picked.has(id))));
+  $('#pages').ondragover = dragOver; $('#pages').ondrop = dropped; $('#pages').ondragleave = e => { if (!$('#pages').contains(e.relatedTarget)) $('#pages .gap')?.remove(); };
+  $('#merge').onclick = e => { if (!e.target.dataset.v) return; merged = e.target.dataset.v === '2'; $('#range').value = ''; $('#merge').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); refresh(); };
+  $('#pdf').onclick = () => run(pdf); $('#undel').onclick = () => run(undelete);
+  $('#allLog').onclick = () => run(() => openLog('print')); $('#logKind').onclick = e => { if (e.target.dataset.v) run(() => openLog(e.target.dataset.v)); }; $('#logMore').onclick = () => run(() => openLog(logKind, logPage + 1));
+  $('#arrange').onclick = () => arrange(true); $('#cancel').onclick = () => arrange(false); $('#apply').onclick = () => run(applyOrder); $('#more').onclick = () => { limit += PREVIEW; draw(); };
+  $('#range').oninput = calc; $('#big').onchange = calc; $('#go').onclick = () => run(print);
+  $('#del').onclick = () => { $('#askName').textContent = sel[0].title; $('#ask').showModal(); };
+  $('#askNo').onclick = () => $('#ask').close(); $('#ask').onclick = e => { const r = $('#ask').getBoundingClientRect(); if (e.detail && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('#ask').close(); }; // clicking outside also cancels
+  $('#askYes').onclick = () => { $('#ask').close(); run(async () => { const j = await find(sel[0].id); await api('inbox-job-delete', { ijob: String(j.index) }); await home(); }); };
+  $('#home').onclick = $('#back').onclick = $('#logBack').onclick = $('#again').onclick = e => { e.preventDefault(); if (user && printer) run(home); };
+  $('#helpLink').onclick = e => { e.preventDefault(); from = VIEWS.find(x => x !== 'help' && !$('#v-' + x).hidden) || from; show('help'); }; $('#helpBack').onclick = () => show(from);
+  const theme = () => { $('#theme').textContent = document.documentElement.dataset.theme ? '淺色' : '深色'; }; theme();
+  $('#theme').onclick = () => { const r = document.documentElement; if (r.dataset.theme) { delete r.dataset.theme; delete localStorage['csie.theme']; } else { r.dataset.theme = 'dark'; localStorage['csie.theme'] = 'dark'; } theme(); };
+  run(start);
+})();
+</script></body></html>

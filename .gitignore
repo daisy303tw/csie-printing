@@ -1,0 +1,11 @@
+# Only the web page and its demo belong in this repo
+/*
+!/.gitignore
+!/README.md
+!/app/
+/app/test/
+!/demo/
+/demo/*
+!/demo/fake.js
+!/demo/build.py
+!/demo/demo.html
