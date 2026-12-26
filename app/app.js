@@ -11,10 +11,12 @@
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const text = html => new DOMParser().parseFromString(String(html ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
 
+  // URLs that come back from the API must stay on this site and under the expected path
+  const local = (u, prefix) => { if (typeof u !== 'string' || !u.startsWith(prefix)) throw Error('伺服器回傳的網址不正確'); return u; };
   const money = s => String(s ?? '').replace(/^\s*\$\s*/, 'NT$');
 
   async function api(request, extra = {}) {
-    const r = await fetch('/api', { method: 'POST', body: new URLSearchParams({ request, webAppType: 'USER', ...(user && request !== 'login' ? { user } : {}), ...extra }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
+    const r = await fetch('/api', { method: 'POST', redirect: 'error', body: new URLSearchParams({ request, webAppType: 'USER', ...(user && request !== 'login' ? { user } : {}), ...extra }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
     const j = await r.json().catch(() => { throw Error('伺服器沒有正常回應，請再試一次'); });
     if (j.result.code === '9') { show('login'); throw Object.assign(Error('請重新登入'), { fromServer: true }); }
     if (j.result.code !== '0') throw Object.assign(Error(text(j.result.txt) || '發生錯誤，請再試一次'), { fromServer: true });
@@ -31,7 +33,7 @@
     vanilla = v.vanilla !== false; j.jobs.forEach(x => { starts.push(at); at += x.pages; });
     const need = vanilla ? starts.filter(g => g < total) : Array.from({ length: total }, (_, g) => g);
     for (const g of need) if (!slots[g]) { if (fill(await ask(g + 1)) !== total || !slots[g]) throw Error('檔案清單有變動，請重新整理'); }
-    const stamp = Date.now(), url = n => j.url_template.replace('{0}', n).replace('{1}', stamp);
+    const stamp = Date.now(), tpl = local(j.url_template, '/page-image/'), url = n => tpl.replace('{0}', n).replace('{1}', stamp);
     jobs = j.jobs.map((x, i) => ({ index: i, title: x.title, pages: 0, landscape: !!x.landscapeView, media: x.media, mediaUi: x.mediaUi, sizes: new Set(), id: null, pos: [], src: [] }));
     if (vanilla) jobs.forEach((x, i) => { x.id = slots[starts[i]]?.id; for (let k = 0; k < j.jobs[i].pages; k++) { x.pos.push(starts[i] + k); x.src.push(k); } });
     slots.forEach((p, g) => { const x = jobs[p.job]; if (!x) return; x.sizes.add(p.media); if (!vanilla) { x.id = p.id; x.pos.push(g); x.src.push(p.src); } });
@@ -52,7 +54,8 @@
   // Print history and balance changes are parsed from SavaPage's HTML. Most likely part to break after an upgrade
   async function records(kind, page, max) {
     const print = kind === 'print', input = print ? { select: { doc_type: 'PRINT' }, sort: { field: 'date', ascending: false } } : { select: { user_id: null, account_id: null, trxType: null, date_from: null, date_to: null, text: null }, sort: { field: 'TRX_DATE', ascending: false } };
-    const r = await fetch(`/pages/${print ? 'DocLogPage' : 'AccountTrxPage'}?sp-app=USER`, { method: 'POST', body: new URLSearchParams({ user, data: JSON.stringify({ page, maxResults: max, ...input }) }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
+    const r = await fetch(`/pages/${print ? 'DocLogPage' : 'AccountTrxPage'}?sp-app=USER`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ user, data: JSON.stringify({ page, maxResults: max, ...input }) }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
+    if (r.type === 'opaqueredirect') { show('login'); throw Error('請重新登入'); } // an expired session answers with a redirect
     if (!r.ok) throw Error('讀不到紀錄，請再試一次');
     const d = new DOMParser().parseFromString(await r.text(), 'text/html'), clean = x => (x?.textContent || '').replace(/\s+/g, ' ').trim(); let last = 1;
     if (d.querySelector('#sp-button-continue-after-expire')) { show('login'); throw Error('請重新登入'); }
@@ -196,7 +199,7 @@
   async function pdf() {
     if (isNaN(count(mine(), flat().length))) throw Error('頁數範圍格式不正確');
     const list = merged ? await gather(sel) : await findAll(sel.map(x => x.id)); list.forEach((x, i) => same(x, sel[i])); sel = list; refreshImages();
-    const r = await fetch('/api?' + new URLSearchParams({ webAppType: 'USER', request: 'pdf', user, ...target(list), PdfOutDto: JSON.stringify({ removeGraphics: o.nogfx === 2, ecoprint: false, grayscale: false, rasterize: false, links: false }), unique: String(Date.now()) })).catch(() => { throw Error('連線中斷，請再試一次'); });
+    const r = await fetch('/api?' + new URLSearchParams({ webAppType: 'USER', request: 'pdf', user, ...target(list), PdfOutDto: JSON.stringify({ removeGraphics: o.nogfx === 2, ecoprint: false, grayscale: false, rasterize: false, links: false }), unique: String(Date.now()) }), { redirect: 'error' }).catch(() => { throw Error('連線中斷，請再試一次'); });
     if (!/pdf/.test(r.headers.get('content-type') || '')) throw Error('無法下載 PDF，請重新打開檔案再試一次');
     const a = el('a'), url = URL.createObjectURL(await r.blob()); a.href = url; a.download = nameOf(list).replace(/\.[^.\s]{1,5}(?=$| 等 )/, '') + '.pdf'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
@@ -278,7 +281,7 @@
     const before = new Set((await loadJobs()).map(x => x.id)), label = $('#drop').firstChild, old = label.textContent; label.textContent = '上傳中…';
     try {
       const fd = new FormData(); fd.append(conf.field, file);
-      const r = await fetch(conf.url + (ext === '.txt' ? `?${conf.font}=CJK` : ''), { method: 'POST', body: fd }), j = await r.json();
+      const r = await fetch(conf.url + (ext === '.txt' ? `?${encodeURIComponent(conf.font)}=CJK` : ''), { method: 'POST', redirect: 'error', body: fd }).catch(() => { throw Error('上傳失敗，請重新整理後再試一次'); }), j = await r.json().catch(() => { throw Error('上傳失敗，請重新整理後再試一次'); });
       if (j.result.code !== '0') throw Error(text(j.result.txt) || '上傳失敗');
       for (let i = 0; i < 10; i++) { const f = (await loadJobs()).find(x => !before.has(x.id)); if (f) return await openJobs([f.id]); await new Promise(s => setTimeout(s, 1000)); }
       throw Error('檔案已上傳，但還沒處理完，請稍後重新整理');
@@ -287,7 +290,7 @@
   async function run(f) { if (busy) return; busy = true; document.body.classList.add('busy'); say(''); try { await f(); } catch (e) { say(e.message); } finally { busy = false; document.body.classList.remove('busy'); } }
 
   async function start() {
-    const c = await api('constants', { authMode: '' }); conf = { url: c.webPrintUploadUrl, field: c.webPrintUploadFileParm, font: c.webPrintUploadFontParm, ext: c.webPrintFileExt, max: c.webPrintMaxBytes, scaling: c.printScalingMatch.value, fit: c.printScalingClash.value };
+    const c = await api('constants', { authMode: '' }); conf = { url: local(c.webPrintUploadUrl, '/upload/'), field: c.webPrintUploadFileParm, font: c.webPrintUploadFontParm, ext: c.webPrintFileExt, max: c.webPrintMaxBytes, scaling: c.printScalingMatch.value, fit: c.printScalingClash.value };
     if (!user) return show('login');
     const q = await api('printer-quick-search-user', { dto: JSON.stringify({ filter: '', jobTicket: null, maxResults: 2 }) }); if (!q.dto.items.length) throw Error('目前沒有可用的印表機');
     printer = q.dto.items[0].printer; const d = await api('printer-detail', { printer: printer.name }); defaults = {}; tray = d.printer.mediaSources?.[0] || null;
@@ -295,9 +298,10 @@
     $('#prn').textContent = $('#prn2').textContent = printer.location ? `${printer.alias}（${printer.location}）` : printer.alias; await home();
   }
 
-  $('#loginForm').onsubmit = e => { e.preventDefault(); const f = e.target; run(async () => {
-    const name = f.u.value.trim(), authPw = f.p.value; f.p.value = ''; // the password goes only to SavaPage's /api, is cleared right away and never stored
-    const j = await api('login', { dto: JSON.stringify({ webAppType: 'USER', authMode: 'name', authId: name, authPw, authToken: null, assocCardNumber: null }) }); user = j.id || name; localStorage['sp.auth.user.name'] = user; await start(); }); };
+  // Login happens on SavaPage's own page, so this page never sees a password. SavaPage stores the username in localStorage after login
+  const signedIn = asked => { if ($('#v-login').hidden) return; user = localStorage['sp.auth.user.name'] || ''; if (user) run(start); else if (asked) say('還沒有登入，請先按「前往登入」'); };
+  addEventListener('storage', e => { if (e.key === 'sp.auth.user.name') signedIn(); }); addEventListener('focus', () => signedIn());
+  $('#recheck').onclick = () => signedIn(true);
   $('#logout').onclick = e => { e.preventDefault(); run(async () => { await api('logout', { dto: JSON.stringify({ authToken: localStorage['sp.auth.user.token'] || null }) }); user = ''; delete localStorage['sp.auth.user.name']; delete localStorage['sp.auth.user.token']; show('login'); }); };
   $('#drop').onclick = () => $('#file').click(); $('#file').onchange = e => { const f = e.target.files[0]; run(() => upload(f)).then(() => e.target.value = ''); };
   ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(n => addEventListener(n, e => { e.preventDefault(); $('#drop').classList.toggle('over', n === 'dragenter' || n === 'dragover'); if (n === 'drop' && !$('#v-home').hidden) run(() => upload(e.dataTransfer.files[0])); }));

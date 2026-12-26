@@ -9,12 +9,13 @@ A new web page for the CSIE department's printing system. SavaPage still handles
 ## Status
 
 - Tried on the real system with test files: upload, preview, cost estimate, page ranges, reordering, deleting pages, merging files, PDF download, print history
-- Not tried yet: **actually printing**, logging in and out from this page, the CSP on the real domain
-- Not done yet: two-step login, English interface
+- Login happens on SavaPage's own page (`/user`), so this page never handles passwords. It picks up the session afterwards.
+- Not tried yet: **actually printing**, the login hand-off and logout on the real system, the CSP on the real domain
+- Not done yet: English interface
 - SavaPage's `/api` is not documented, so test again after every SavaPage upgrade
 
 ## What to look at when reviewing
 
-- Login and password handling: `#loginForm` in `app/app.js`
+- Session hand-off after login: `signedIn()` in `app/app.js`
 - Sending jobs and avoiding duplicates: `print()`, `dto()`, `target()`
 - Whether all user-supplied text is shown with `textContent`

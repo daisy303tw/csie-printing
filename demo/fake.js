@@ -13,7 +13,7 @@
   const pdf = pages => { const o = ['<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}]>>`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']; pages.forEach((x, i) => { const c = `BT /F1 28 Tf 60 750 Td (CSIE Printing demo - page ${x.i + 1}) Tj ET`; o.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + i * 2} 0 R>>`, `<</Length ${c.length}>>stream\n${c}\nendstream`); }); let t = '%PDF-1.4\n'; const at = o.map((x, i) => { const p = t.length; t += `${i + 1} 0 obj\n${x}\nendobj\n`; return p; }), x = t.length; t += `xref\n0 ${o.length + 1}\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${o.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`; return new Blob([t], { type: 'application/pdf' }); };
   // Previews: app.js builds URLs from url_template; swap them for fake pages when img.src is set
   const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
-  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(v) { const m = String(v).match(/^demo:(\d+)/); if (m) { const x = slots[+m[1]]; v = page(x.j.title, x.i + 1); } src.set.call(this, v); } });
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(v) { const m = String(v).match(/^\/page-image\/demo\/(\d+)/); if (m) { const x = slots[+m[1]]; v = page(x.j.title, x.i + 1); } src.set.call(this, v); } });
   window.fetch = async (url, { body } = {}) => {
     await sleep(120);
     if (String(url).startsWith('/pages/')) {
@@ -25,11 +25,11 @@
     if (String(url).startsWith('/api?')) { const q = new URLSearchParams(String(url).slice(5)); return { ok: true, headers: new Headers({ 'content-type': 'application/pdf' }), blob: async () => pdf(chosen(q.get('jobIndex'), q.get('ranges'))) }; }
     if (body instanceof FormData) { await sleep(500); const f = body.get('file'); const j = mk(f.name, 4); jobs.push(j); add(j); return reply({}); }
     const q = body.get('request'), dto = JSON.parse(body.get('dto') || '{}');
-    if (q === 'constants') return reply({ webPrintUploadUrl: '/upload', webPrintUploadFileParm: 'file', webPrintUploadFontParm: 'font', webPrintFileExt: '.pdf .doc .docx .jpg .jpeg .png .bmp .tif .tiff .txt .rtf .gif'.split(' '), webPrintMaxBytes: 5e7, printScalingMatch: { value: 'AUTO' }, printScalingClash: { value: 'FIT' } });
+    if (q === 'constants') return reply({ webPrintUploadUrl: '/upload/webprint', webPrintUploadFileParm: 'file', webPrintUploadFontParm: 'font', webPrintFileExt: '.pdf .doc .docx .jpg .jpeg .png .bmp .tif .tiff .txt .rtf .gif'.split(' '), webPrintMaxBytes: 5e7, printScalingMatch: { value: 'AUTO' }, printScalingClash: { value: 'FIT' } });
     if (q === 'user-get-stats') return reply({ stats: { accountInfo: { balance: '$ ' + bal.toFixed(2) } } });
     if (q === 'printer-quick-search-user') return reply({ dto: { items: [{ printer: { name: 'ARIEL', alias: 'ARIEL', location: 'Next to Elsa' } }] } });
     if (q === 'printer-detail') return reply({ printer: { groups: [], mediaSources: [{ media: A4[0], source: 'tray-1' }] } });
-    if (q === 'inbox-job-pages') return reply({ url_template: 'demo:{0}', jobs: jobs.map(j => ({ title: j.title, pages: j.pages, media: j.m[0], mediaUi: j.m[1] })), pages: slots.map(x => ({ job: jobs.indexOf(x.j), pages: 1, media: x.j.m[2], url: `/j/${x.j.id}/p/${x.i}` })) });
+    if (q === 'inbox-job-pages') return reply({ url_template: '/page-image/demo/{0}', jobs: jobs.map(j => ({ title: j.title, pages: j.pages, media: j.m[0], mediaUi: j.m[1] })), pages: slots.map(x => ({ job: jobs.indexOf(x.j), pages: 1, media: x.j.m[2], url: `/j/${x.j.id}/p/${x.i}` })) });
     if (q === 'inbox-is-vanilla') return reply({ vanilla: !edited });
     if (q === 'page-move') { const p = body.get('position') - 1, take = chosen('-1', body.get('ranges')), before = slots.slice(0, p).filter(x => !take.includes(x)), rest = slots.filter(x => !take.includes(x) && !before.includes(x)); slots = [...before, ...take, ...rest]; edited = true; return reply({}); }
     if (q === 'page-delete') { const cut = chosen('-1', body.get('ranges')); slots = slots.filter(x => !cut.includes(x)); edited = true; return reply({}); }
