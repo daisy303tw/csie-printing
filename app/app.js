@@ -1,15 +1,18 @@
 /* CSIE Printing: a simpler print page for SavaPage. Must be served from the same origin as SavaPage,
    because it calls /api with SavaPage's session cookie. Set window.CSIE_TEST = true to block real print jobs. */
 (() => {
+  if (top !== self) throw Error('framed'); // never run inside another site's frame
   if (localStorage['csie.theme'] === 'dark') document.documentElement.dataset.theme = 'dark';
   const $ = s => document.querySelector(s), VIEWS = ['login', 'home', 'job', 'done', 'log', 'help'], PREVIEW = 12;
-  let vanilla = true, merged = false, order = null, limit = PREVIEW, drawn = '';
+  let shape = '', costErr = false, lastTotal = 0, vanilla = true, merged = false, order = null, limit = PREVIEW, drawn = '';
   let user = localStorage['sp.auth.user.name'] || '', printer = null, tray = null, defaults = {}, conf = {}, jobs = [], sel = [], picked = new Set(), trouble = new Map(), tracking = 0, o = {}, costSeq = 0, costTimer, from = 'home', busy = false;
 
-  const show = v => { VIEWS.forEach(x => $('#v-' + x).hidden = x !== v); $('#nav').hidden = v === 'login'; scrollTo(0, 0); };
+  // Showing the login view also drops everything that belonged to the previous user
+  function wipe() { jobs = []; sel = []; picked = new Set(); trouble = new Map(); printer = null; tracking++; images.clear(); drawn = ''; ['#who', '#bal', '#pending', '#log', '#logAll', '#pages', '#dlist', '#jname', '#jmeta', '#dsum', '#askName', '#track'].forEach(s => $(s).replaceChildren()); }
+  const show = v => { if (v === 'login') wipe(); VIEWS.forEach(x => $('#v-' + x).hidden = x !== v); $('#nav').hidden = v === 'login'; scrollTo(0, 0); };
   const say = t => { $('#msg').textContent = (t || '').replace(/。$/, ''); $('#msg').hidden = !t; };
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-  const text = html => new DOMParser().parseFromString(String(html ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  const text = html => { const d = new DOMParser().parseFromString(String(html ?? ''), 'text/html'); d.querySelectorAll('script,style,template').forEach(x => x.remove()); return d.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 200); };
 
   // URLs that come back from the API must stay on this site and under the expected path
   const local = (u, prefix) => { if (typeof u !== 'string' || !u.startsWith(prefix)) throw Error('伺服器回傳的網址不正確'); return u; };
@@ -18,17 +21,22 @@
   async function api(request, extra = {}) {
     const r = await fetch('/api', { method: 'POST', redirect: 'error', body: new URLSearchParams({ request, webAppType: 'USER', ...(user && request !== 'login' ? { user } : {}), ...extra }) }).catch(() => { throw Error('連線中斷，請再試一次'); });
     const j = await r.json().catch(() => { throw Error('伺服器沒有正常回應，請再試一次'); });
-    if (j.result.code === '9') { show('login'); throw Object.assign(Error('請重新登入'), { fromServer: true }); }
+    if (!j || !j.result) throw Error('伺服器沒有正常回應，請再試一次');
+    if (j.result.code === '9') { show('login'); throw Object.assign(Error('請重新登入'), { fromServer: true, expired: true }); }
     if (j.result.code !== '0') throw Object.assign(Error(text(j.result.txt) || '發生錯誤，請再試一次'), { fromServer: true });
     return j;
   }
+  // Files are addressed by position when writing, so right before every write check that the inbox still looks the way it did at the last lookup.
+  // This narrows the gap to one request; a change from SavaPage's own page inside that gap cannot be detected from here
+  const sig = j => j.jobs.map(x => x.title + '\u0000' + x.pages).join('\u0001') + '|' + j.pages.reduce((a, p) => a + p.pages, 0);
+  async function still() { const j = await api('inbox-job-pages', { 'first-detail-page': '0', 'unique-url-value': String(Date.now()), base64: 'false' }); if (sig(j) !== shape) throw Object.assign(Error('檔案清單剛剛有變動，沒有執行，請再試一次'), { fromServer: true }); }
   // Identify documents by SavaPage's file id, not by position, so we never touch the wrong one
   async function loadJobs() {
     // SavaPage returns details for only a few pages at a time and lumps the rest together (sometimes across files), so ask again for the missing ones
     const ask = n => api('inbox-job-pages', { 'first-detail-page': String(n), 'unique-url-value': String(Date.now()), base64: 'false' });
     const [j, v] = await Promise.all([ask(0), api('inbox-is-vanilla')]), slots = [];
     const fill = r => { let g = 0; for (const p of r.pages) { const m = p.url.match(/\/j\/([^/]+)(?:\/p\/(\d+))?/) || []; slots[g] = { job: p.job, id: m[1], src: +(m[2] || 0), media: p.media }; g += p.pages; } return g; };
-    const total = fill(j), starts = []; let at = 0;
+    const total = fill(j), starts = []; let at = 0; shape = sig(j);
     // vanilla: no page has been moved or deleted. Once edited, SavaPage refuses to print a single document, so use page ranges over the whole inbox
     vanilla = v.vanilla !== false; j.jobs.forEach(x => { starts.push(at); at += x.pages; });
     const need = vanilla ? starts.filter(g => g < total) : Array.from({ length: total }, (_, g) => g);
@@ -80,7 +88,7 @@
     $('#logAll').append(...rows.map(x => line(x, true))); if (!$('#logAll').children.length) $('#logAll').append(el('li', '還沒有紀錄', 'mute')); $('#logMore').hidden = page >= last;
   }
   async function home() {
-    show('home'); await loadJobs();
+    tracking++; await loadJobs(); show('home');
     $('#pendingWrap').hidden = !jobs.length;
     $('#pending').replaceChildren(...jobs.map(f => { const li = el('li'), b = el('button', '預覽與列印', 'plain'); b.onclick = () => run(() => openJobs([f.id]));
       const label = el('label', null, 'pick'), c = el('input'); c.type = 'checkbox'; c.value = f.id; c.checked = picked.has(f.id); c.hidden = jobs.length < 2; c.onchange = () => { c.checked ? picked.add(f.id) : picked.delete(f.id); pick(); };
@@ -177,24 +185,26 @@
   }
   async function applyOrder() {
     if (sel.length > 1) { sel = order.map(i => sel[i]); return refresh(); }
-    let job = await find(sel[0].id); same(job, sel[0]); const want = order.map(i => job.src[i]), cut = job.pos.filter((_, i) => !order.includes(i));
+    const whole = j => { if (!j.pos.every((p, i) => p === j.pos[0] + i)) throw Error('這個檔案的頁面和其他檔案混在一起，請到 SavaPage 原本的介面調整'); };
+    let job = await find(sel[0].id); same(job, sel[0]); whole(job); await still(); const want = order.map(i => job.src[i]), cut = job.pos.filter((_, i) => !order.includes(i));
     try {
-      if (cut.length) { await api('page-delete', { ranges: ranges(cut.map(p => p + 1)) }); job = await find(job.id); }
+      if (cut.length) { await api('page-delete', { ranges: ranges(cut.map(p => p + 1)) }); job = await find(job.id); whole(job); }
       const now = job.src.slice(), base = job.pos[0];
-      for (let i = 0; i < want.length; i++) { const at = now.indexOf(want[i], i); if (at !== i) { await api('page-move', { ranges: String(base + at + 1), position: String(base + i + 1) }); now.splice(i, 0, now.splice(at, 1)[0]); } }
+      for (let i = 0; i < want.length; i++) { const at = now.indexOf(want[i], i); if (at < 0) throw Error('頁面有變動，請重新打開檔案'); if (at !== i) { await api('page-move', { ranges: String(base + at + 1), position: String(base + i + 1) }); now.splice(i, 0, now.splice(at, 1)[0]); } }
     } finally { sel = [await find(job.id)]; refresh(); }
     if (sel[0].src.join() !== want.join()) throw Error('沒有完全套用，請看左邊的預覽確認目前的頁面');
   }
-  async function undelete() { const job = await find(sel[0].id); await api('inbox-job-edit', { ijob: String(job.index), data: JSON.stringify({ rotate: false, undelete: true }) }); sel = [await find(job.id)]; refresh(); }
+  async function undelete() { const job = await find(sel[0].id); await still(); await api('inbox-job-edit', { ijob: String(job.index), data: JSON.stringify({ rotate: false, undelete: true }) }); sel = [await find(job.id)]; refresh(); }
   // SavaPage always prints in ascending page order, so for merged jobs move the files to the front if the inbox order differs from the screen
   async function gather(list) {
     const ids = list.map(x => x.id), sorted = x => x.flatMap(j => j.pos).every((p, i, a) => !i || p > a[i - 1]); let now = await findAll(ids); now.forEach((x, i) => same(x, list[i]));
     if (sorted(now)) return now;
-    for (const id of ids.slice().reverse()) { const x = await find(id); if (x.pos.at(-1) !== x.pages - 1) await api('page-move', { ranges: ranges(x.pos.map(p => p + 1)), position: '1' }); }
+    for (const id of ids.slice().reverse()) { const x = await find(id); if (x.pos.at(-1) !== x.pages - 1) { await still(); await api('page-move', { ranges: ranges(x.pos.map(p => p + 1)), position: '1' }); } }
     now = await findAll(ids); now.forEach((x, i) => same(x, list[i])); if (!sorted(now)) throw Error('檔案順序沒有排好，請重新打開再試一次'); return now;
   }
   // An unedited single file can be addressed directly; otherwise use page numbers over the whole inbox
-  const target = list => list.length === 1 && vanilla ? { jobIndex: String(list[0].index), ranges: mine() && ranges(picks(mine(), list[0].pages).map(i => i + 1)) } : { jobIndex: '-1', ranges: ranges((a => picks(mine(), a.length).map(i => a[i] + 1))(list.flatMap(x => x.pos)).sort((a, b) => a - b)) };
+  // An empty range means every page to SavaPage, so never send one for an invalid range
+  const target = list => { const all = list.flatMap(x => x.pos), s = mine(), p = picks(s, all.length); if (!p.length) throw Error('頁數範圍格式不正確'); return list.length === 1 && vanilla ? { jobIndex: String(list[0].index), ranges: s && ranges(p.map(i => i + 1)) } : { jobIndex: '-1', ranges: ranges(p.map(i => all[i] + 1).sort((a, b) => a - b)) }; };
   const nameOf = list => list.length > 1 ? `${list[0].title} 等 ${list.length} 個檔案` : list[0].title;
   async function pdf() {
     if (isNaN(count(mine(), flat().length))) throw Error('頁數範圍格式不正確');
@@ -209,7 +219,8 @@
     for (const p of spec.split(',')) { const m = p.match(/^(\d+)(?:-(\d*))?$/); if (!m) return NaN; const a = +m[1], b = m[2] === undefined ? a : m[2] ? +m[2] : pages; if (a < 1 || b > pages || a > b) return NaN; for (let i = a; i <= b; i++) seen.add(i); }
     return seen.size;
   }
-  const spec = () => $('#range').value.replace(/\s/g, '').replace(/[，、]/g, ',').replace(/,+$/, '');
+  // Spaces between numbers separate pages ("1 2" is pages 1 and 2, not page 12); full-width digits are accepted
+  const spec = () => $('#range').value.normalize('NFKC').replace(/[、;]/g, ',').replace(/\s*([-,])\s*/g, '$1').trim().replace(/\s+/g, ',').replace(/,+$/, '');
   // If the file does not match the paper in the tray (e.g. Letter), SavaPage cannot pick a tray, so set the tray and scale to fit
   const resize = job => !!tray && (job.media !== tray.media || job.sizes.size > 1);
   // Format page numbers as "1-3,5"
@@ -226,28 +237,33 @@
     if (ns.some(isNaN)) { e.textContent = `頁數範圍格式不正確，或超出 1-${flat().length}`; e.className = 'warn'; $('#bigWrap').hidden = true; return; }
     const sum = f => ns.reduce((a, n) => a + f(Math.ceil(n / o.nup)), 0) * o.copies, total = sum(x => x), sheets = sum(x => Math.ceil(x / o.duplex)); // every file starts on a new sheet
     draw();
-    e.className = ''; e.textContent = `${apart() ? `${sel.length} 個檔案，共 ` : ''}${ns.reduce((a, n) => a + n)} 頁 × ${o.copies} 份，約 ${sheets} 張紙`; $('#bigWrap').hidden = total <= 100; o.sum = e.textContent;
+    e.className = ''; e.textContent = `${apart() ? `${sel.length} 個檔案，共 ` : ''}${ns.reduce((a, n) => a + n)} 頁 × ${o.copies} 份，約 ${sheets} 張紙`; $('#bigWrap').hidden = total <= 100; o.sum = e.textContent; if (total !== lastTotal) { $('#big').checked = false; lastTotal = total; } // confirm again whenever the amount changes
     costTimer = setTimeout(async () => {
       try {
         const costs = [];
         for (const x of units()) { const j = await api('printer-print', { dto: JSON.stringify(dto(x, true)) }); if (seq !== costSeq) return; costs.push(money(text(j.dto && j.dto.cost))); }
-        o.cost = addCosts(costs); go.textContent = `列印 · ${o.cost}`; go.disabled = total > 100 && !$('#big').checked; say('');
-      } catch (err) { if (seq === costSeq) say(err.message); }
+        if (costs.some(c => !/\d/.test(c))) throw Error('無法試算費用，請再試一次');
+        o.cost = addCosts(costs); go.textContent = `列印 · ${o.cost}`; go.disabled = total > 100 && !$('#big').checked; if (costErr) { say(''); costErr = false; } // only clear a message this estimate put up
+      } catch (err) { if (seq === costSeq) { say(err.message); costErr = true; } }
     }, 350);
   }
   const addCosts = c => { if (c.length === 1) return c[0]; const n = c.map(x => parseFloat(x.replace(/[^\d.]/g, ''))); return n.some(isNaN) ? c.join(' + ') : c[0].replace(/[\d.,]+/, n.reduce((a, b) => a + b).toFixed(2)); };
   const same = (a, b) => { if (a.title !== b.title || a.pages !== b.pages || a.src.join() !== b.src.join()) throw Error('檔案內容有變動，請重新打開'); };
   // Send jobs one by one. Printed files are cleared and positions shift, so look them up again before each job. Stop on the first error and list each result
   async function print() {
+    tracking++; $('#track').hidden = true; if (isNaN(count(mine(), flat().length))) throw Error('頁數範圍格式不正確');
+    // What gets sent must be what the price was shown for
+    const frozen = () => JSON.stringify([spec(), merged, o.copies, o.duplex, o.nup, o.flip, o.rot, o.nogfx]), snap = frozen();
     const list = units(); (await findAll(sel.map(x => x.id))).forEach((x, i) => same(x, sel[i]));
     if (window.CSIE_TEST) throw Error('測試模式：沒有送出列印');
     const last = await newest(), state = list.map(() => ['沒有送出', 'bad']), names = list.map(nameOf); let ok = 0, fail = null;
     for (const x of list) {
       let sending = false;
-      try { const now = await gather(x); sending = true; await api('printer-print', { dto: JSON.stringify(dto(now, false)) }); state[ok++] = ['已送出', 'wait']; x.forEach(f => { picked.delete(f.id); trouble.delete(f.id); }); }
+      try { const now = await gather(x); await still(); if (frozen() !== snap) throw Object.assign(Error('設定在送出前被更改，沒有送出'), { fromServer: true }); sending = true; await api('printer-print', { dto: JSON.stringify(dto(now, false)) }); state[ok++] = ['已送出', 'wait']; x.forEach(f => { picked.delete(f.id); trouble.delete(f.id); }); }
       catch (e) {
         const unsure = sending && !e.fromServer; if (unsure) x.forEach(f => picked.delete(f.id)); // unselect to avoid printing twice
         x.forEach(f => trouble.set(f.id, unsure ? ['無法確認有沒有送出', 'unsure'] : ['列印失敗', 'bad']));
+        if (e.expired) throw Error(ok ? `登入已過期，前 ${ok} 個檔案已送出，其他沒有送出，請重新登入` : '請重新登入');
         if (list.length === 1) throw unsure ? Error('連線中斷，無法確認有沒有送出，請先回首頁看「最近的列印」') : e;
         fail = e; if (unsure) state[ok] = ['無法確認有沒有送出，請先看「最近的列印」', 'unsure']; break;
       }
@@ -255,19 +271,19 @@
     $('#dtitle').textContent = fail ? `已送出 ${ok} 個檔案，共 ${list.length} 個` : '已送出列印工作'; $('.done').classList.toggle('part', !!fail);
     $('#dsum').textContent = fail ? fail.message.replace('，請再試一次', '') : `${o.sum}，${o.cost}`;
     const tags = state.map(s => badge(...s)); $('#dlist').replaceChildren(...names.map((n, i) => { const li = el('li'); li.append(el('b', n), tags[i]); return li; }));
-    $('#pickup').hidden = !ok; show('done'); if (!fail) await balance(); else await balance().catch(() => show('done'));
+    $('#pickup').hidden = !ok; show('done'); await balance().catch(() => {});
     track(names.slice(0, ok), tags, last);
   }
   // After sending, find records with a job number newer than before and update their status. If records cannot be read, skip tracking; printing is unaffected
   const newest = () => records('print', 1, 20).then(r => Math.max(0, ...r.rows.map(x => x.num)), () => null);
   async function track(names, tags, last) {
     const id = ++tracking, note = $('#track'), tell = (t, cls = '') => { note.textContent = t; note.className = cls; }; note.hidden = !names.length || last === null; if (note.hidden) return;
-    const here = () => id === tracking && !$('#v-done').hidden; tell('正在等印表機回報，這裡會自動更新');
+    const live = () => id === tracking; tell('正在等印表機回報，這裡會自動更新');
     for (let i = 0; i < 40; i++) {
-      await new Promise(r => setTimeout(r, 4000)); if (!here()) return;
-      const got = await records('print', 1, 20).catch(() => null); if (!here()) return; if (!got) continue;
-      const rows = got.rows.filter(x => x.num > last).sort((a, b) => a.num - b.num), exact = rows.length === names.length, used = new Set();
-      const mine = names.map((n, k) => { const x = rows.find(x => x.title === n && !used.has(x)) || (exact ? rows[k] : null); if (x) used.add(x); return x; });
+      await new Promise(r => setTimeout(r, 4000)); if (!live()) return; if ($('#v-done').hidden) continue; // paused while another view (help) is open
+      const got = await records('print', 1, 20).catch(() => null); if (!live()) return; if (!got) continue;
+      const rows = got.rows.filter(x => x.num > last).sort((a, b) => a.num - b.num), used = new Set();
+      const mine = names.map(n => { const x = rows.find(x => x.title === n && !used.has(x)); if (x) used.add(x); return x; }); // match by title only, never by position, so another job's status is not shown as ours
       mine.forEach((x, k) => { if (x?.state) { tags[k].textContent = x.state; tags[k].className = 'badge ' + grade(x.state); } });
       const g = mine.map(x => x?.state ? grade(x.state) : 'wait'); if (g.includes('wait')) continue;
       return g.includes('bad') ? tell('有檔案沒有印出來，請看印表機面板上的訊息', 'warn') : tell(names.length < tags.length ? '已送出的檔案印好了，其他檔案還沒有列印' : '列印已完成，可以去取件了', 'ok');
@@ -283,11 +299,14 @@
       const fd = new FormData(); fd.append(conf.field, file);
       const r = await fetch(conf.url + (ext === '.txt' ? `?${encodeURIComponent(conf.font)}=CJK` : ''), { method: 'POST', redirect: 'error', body: fd }).catch(() => { throw Error('上傳失敗，請重新整理後再試一次'); }), j = await r.json().catch(() => { throw Error('上傳失敗，請重新整理後再試一次'); });
       if (j.result.code !== '0') throw Error(text(j.result.txt) || '上傳失敗');
-      for (let i = 0; i < 10; i++) { const f = (await loadJobs()).find(x => !before.has(x.id)); if (f) return await openJobs([f.id]); await new Promise(s => setTimeout(s, 1000)); }
+      // Open the file just uploaded, not whichever new file shows up first (another tab may be uploading too)
+      for (let i = 0; i < 10; i++) { const fresh = (await loadJobs()).filter(x => !before.has(x.id)), f = fresh.find(x => x.title === file.name) || (i >= 3 ? fresh.at(-1) : null); if (f) return await openJobs([f.id]); await new Promise(s => setTimeout(s, 1000)); }
       throw Error('檔案已上傳，但還沒處理完，請稍後重新整理');
     } finally { label.textContent = old; }
   }
-  async function run(f) { if (busy) return; busy = true; document.body.classList.add('busy'); say(''); try { await f(); } catch (e) { say(e.message); } finally { busy = false; document.body.classList.remove('busy'); } }
+  // One tab at a time, so this page's own tabs cannot change the inbox under each other. While busy the page ignores mouse and keyboard
+  const locked = f => navigator.locks ? navigator.locks.request('csie-inbox', f) : f();
+  async function run(f) { if (busy) return; busy = true; document.body.classList.add('busy'); $('main').inert = true; say(''); try { await locked(f); } catch (e) { say(e.message); } finally { busy = false; document.body.classList.remove('busy'); $('main').inert = false; } }
 
   async function start() {
     const c = await api('constants', { authMode: '' }); conf = { url: local(c.webPrintUploadUrl, '/upload/'), field: c.webPrintUploadFileParm, font: c.webPrintUploadFontParm, ext: c.webPrintFileExt, max: c.webPrintMaxBytes, scaling: c.printScalingMatch.value, fit: c.printScalingClash.value };
@@ -299,18 +318,25 @@
   }
 
   // Login happens on SavaPage's own page, so this page never sees a password. SavaPage stores the username in localStorage after login
-  const signedIn = asked => { if ($('#v-login').hidden) return; user = localStorage['sp.auth.user.name'] || ''; if (user) run(start); else if (asked) say('還沒有登入，請先按「前往登入」'); };
-  addEventListener('storage', e => { if (e.key === 'sp.auth.user.name') signedIn(); }); addEventListener('focus', () => signedIn());
+  // If the account changes in another tab, or the page comes back from the back/forward cache, start over so nothing of the previous user stays on screen
+  const stored = () => localStorage['sp.auth.user.name'] || '';
+  const signedIn = asked => { if (busy) return; if ($('#v-login').hidden) { if (stored() !== user) location.reload(); return; } if (stored()) run(() => { user = stored(); return start(); }); else if (asked) say('還沒有登入，請先按「前往登入」'); };
+  addEventListener('storage', e => { if (e.key === 'sp.auth.user.name' || e.key === null) signedIn(); }); addEventListener('focus', () => signedIn());
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   $('#recheck').onclick = () => signedIn(true);
-  $('#logout').onclick = e => { e.preventDefault(); run(async () => { await api('logout', { dto: JSON.stringify({ authToken: localStorage['sp.auth.user.token'] || null }) }); user = ''; delete localStorage['sp.auth.user.name']; delete localStorage['sp.auth.user.token']; show('login'); }); };
+  $('#logout').onclick = e => { e.preventDefault(); run(async () => {
+    // Clear this device even when the server cannot be reached or the session has already expired
+    let failed = false; try { await api('logout', { dto: JSON.stringify({ authToken: localStorage['sp.auth.user.token'] || null }) }); } catch (err) { failed = !err.expired; }
+    user = ''; delete localStorage['sp.auth.user.name']; delete localStorage['sp.auth.user.token']; show('login');
+    if (failed) throw Error('這台裝置上的登入資料已清除，但無法確認伺服器已登出，請到 SavaPage 原本的介面確認'); location.reload(); }); };
   $('#drop').onclick = () => $('#file').click(); $('#file').onchange = e => { const f = e.target.files[0]; run(() => upload(f)).then(() => e.target.value = ''); };
   ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(n => addEventListener(n, e => { e.preventDefault(); $('#drop').classList.toggle('over', n === 'dragenter' || n === 'dragover'); if (n === 'drop' && !$('#v-home').hidden) run(() => upload(e.dataTransfer.files[0])); }));
-  $('#plus').onclick = () => { o.copies = Math.min(30, o.copies + 1); calc(); }; $('#minus').onclick = () => { o.copies = Math.max(1, o.copies - 1); calc(); };
-  ['duplex', 'nup', 'flip', 'rot', 'nogfx'].forEach(k => $('#' + k).onclick = e => { if (!e.target.dataset.v) return; o[k] = +e.target.dataset.v; $('#' + k).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); calc(); });
+  $('#plus').onclick = () => { if (busy) return; o.copies = Math.min(30, o.copies + 1); calc(); }; $('#minus').onclick = () => { if (busy) return; o.copies = Math.max(1, o.copies - 1); calc(); };
+  ['duplex', 'nup', 'flip', 'rot', 'nogfx'].forEach(k => $('#' + k).onclick = e => { if (busy || !e.target.dataset.v) return; o[k] = +e.target.dataset.v; $('#' + k).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); calc(); });
   $('#all').onchange = e => { document.querySelectorAll('#pending input').forEach(c => { c.checked = e.target.checked; c.checked ? picked.add(c.value) : picked.delete(c.value); }); pick(); };
   $('#together').onclick = () => run(() => openJobs(jobs.map(x => x.id).filter(id => picked.has(id))));
   $('#pages').ondragover = dragOver; $('#pages').ondrop = dropped; $('#pages').ondragleave = e => { if (!$('#pages').contains(e.relatedTarget)) $('#pages .gap')?.remove(); };
-  $('#merge').onclick = e => { if (!e.target.dataset.v) return; merged = e.target.dataset.v === '2'; $('#range').value = ''; $('#merge').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); refresh(); };
+  $('#merge').onclick = e => { if (busy || !e.target.dataset.v) return; merged = e.target.dataset.v === '2'; $('#range').value = ''; $('#merge').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); refresh(); };
   $('#pdf').onclick = () => run(pdf); $('#undel').onclick = () => run(undelete);
   $('#allLog').onclick = () => run(() => openLog('print')); $('#logKind').onclick = e => { if (e.target.dataset.v) run(() => openLog(e.target.dataset.v)); }; $('#logMore').onclick = () => run(() => openLog(logKind, logPage + 1));
   $('#arrange').onclick = () => arrange(true); $('#cancel').onclick = () => arrange(false); $('#apply').onclick = () => run(applyOrder); $('#more').onclick = () => { limit += PREVIEW; draw(); };

@@ -1,9 +1,13 @@
-# Only the web page and its demo belong in this repo
+# Only the web page and its demo belong in this repo. Everything is ignored unless listed here.
 /*
 !/.gitignore
 !/README.md
 !/app/
-/app/test/
+/app/*
+!/app/README.md
+!/app/index.html
+!/app/style.css
+!/app/app.js
 !/demo/
 /demo/*
 !/demo/fake.js
